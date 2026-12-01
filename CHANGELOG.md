@@ -5,6 +5,11 @@ All notable changes to Gregius Data will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+- Stale `gg-intelligence/*` guest-route defaults from the `gregius_data_rag_guest_allowed_routes` allowlist (`gg-intelligence/v1/rag/conversations/nba-event`, `gg-intelligence/v1/rag/conversations/nba-lifecycle-event`, `gg-intelligence/v1/rag/conversations/pill-feedback`, `gg-intelligence/v1/rag/conversations/turn-feedback`); gregius-intelligence now registers these under `gregius-intelligence/v1` itself.
+
 ## [1.0.4] - 2026-11-22
 
 ### Fixed
