@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Added
 - Choice and score evaluation primitives for the evaluator prompt: an `evaluation` prompt can now select `noul`, `choice`, or `score`, define that primitive's criteria, and (for `choice`/`score`) a sufficiency designation — wired from the dashboard Prompts page through the REST API and prompt resolver to the retrieval-sufficiency evaluator.
 
