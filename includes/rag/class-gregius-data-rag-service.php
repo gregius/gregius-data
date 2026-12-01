@@ -6722,7 +6722,7 @@ class Gregius_Data_RAG_Service {
 	 *     @type array $retrieval_policy Resolved retrieval policy.
 	 * }
 	 */
-	private function retrieve_single_path_context( $query, $search_query, $tool_selection, $options, $progress_callback ) {
+	protected function retrieve_single_path_context( $query, $search_query, $tool_selection, $options, $progress_callback ) {
 		$query_plan       = $this->build_lightweight_query_plan( $query, $search_query, $tool_selection, $options );
 		$retrieval_policy = $this->resolve_hybrid_retrieval_policy( $query_plan['intent'] ?? 'single', $options, $search_query );
 
@@ -6941,13 +6941,16 @@ class Gregius_Data_RAG_Service {
 	 * @since 1.0.0
 	 * @param array $options RAG options.
 	 * @return array|null {
-	 *     @type object $provider     Evaluator provider instance.
-	 *     @type string $model        Provider model id (e.g. jev-latest).
-	 *     @type string $api_key      API key for the provider.
-	 *     @type string $instructions Evaluation question instructions.
+	 *     @type object     $provider     Evaluator provider instance.
+	 *     @type string     $model        Provider model id (e.g. jev-latest).
+	 *     @type string     $api_key      API key for the provider.
+	 *     @type string     $instructions Evaluation question instructions.
+	 *     @type string|null $primitive   Evaluation primitive, or null for the default Noul path.
+	 *     @type array|null  $criteria    Primitive criteria, or null.
+	 *     @type array|null  $sufficiency Consumer-side sufficiency designation, or null.
 	 * }
 	 */
-	private function resolve_evaluator( $options ) {
+	protected function resolve_evaluator( $options ) {
 		$evaluator_model_id = isset( $options['evaluator_model'] ) ? trim( (string) $options['evaluator_model'] ) : '';
 		if ( '' === $evaluator_model_id ) {
 			return null;
@@ -6968,29 +6971,44 @@ class Gregius_Data_RAG_Service {
 		$model_config      = is_array( $model_data['config'] ) ? $model_data['config'] : array();
 		$provider_model_id = $model_config['provider_model_id'] ?? $model_data['provider_model_id'] ?? 'jev-latest';
 		$api_key           = $model_config['api_key'] ?? $model_data['api_key'] ?? '';
+		$evaluation_prompt = $this->resolve_evaluation_prompt( $options );
 
 		return array(
 			'provider'     => $provider,
 			'model'        => $provider_model_id,
 			'api_key'      => $api_key,
-			'instructions' => $this->resolve_evaluation_instructions( $options ),
+			'instructions' => $evaluation_prompt['instructions'],
+			'primitive'    => $evaluation_prompt['primitive'],
+			'criteria'     => $evaluation_prompt['criteria'],
+			'sufficiency'  => $evaluation_prompt['sufficiency'],
 		);
 	}
 
 	/**
-	 * Resolve the evaluation prompt instructions, falling back to a default
-	 * yes/no instruction when no evaluation prompt is configured or resolvable.
+	 * Resolve the evaluation prompt into the evaluator's instruction + primitive
+	 * contract, falling back to the default yes/no instruction (no primitive)
+	 * when no evaluation prompt is configured or resolvable.
 	 *
 	 * @since 1.0.0
 	 * @param array $options RAG options.
-	 * @return string Evaluation question instructions.
+	 * @return array {
+	 *     @type string      $instructions Evaluation question instructions.
+	 *     @type string|null $primitive    Evaluation primitive ('noul'|'choice'|'score'), or null.
+	 *     @type array|null  $criteria     Primitive criteria, or null.
+	 *     @type array|null  $sufficiency  Consumer-side sufficiency designation, or null.
+	 * }
 	 */
-	private function resolve_evaluation_instructions( $options ) {
-		$default = __( 'Does the retrieved context contain enough relevant information to fully and accurately answer the user\'s question?', 'gregius-data' );
+	private function resolve_evaluation_prompt( $options ) {
+		$result = array(
+			'instructions' => __( 'Does the retrieved context contain enough relevant information to fully and accurately answer the user\'s question?', 'gregius-data' ),
+			'primitive'    => null,
+			'criteria'     => null,
+			'sufficiency'  => null,
+		);
 
 		$evaluation_prompt_id = isset( $options['evaluation_prompt_id'] ) ? absint( $options['evaluation_prompt_id'] ) : 0;
 		if ( empty( $evaluation_prompt_id ) ) {
-			return $default;
+			return $result;
 		}
 
 		$prompt_options                = $options;
@@ -6999,19 +7017,31 @@ class Gregius_Data_RAG_Service {
 
 		$resolution = $this->resolve_system_prompt( $prompt_options );
 		if ( is_wp_error( $resolution ) ) {
-			return $default;
+			return $result;
 		}
 
 		$content = trim( (string) ( $resolution['content'] ?? '' ) );
+		if ( '' !== $content ) {
+			$result['instructions'] = $content;
+		}
 
-		return '' !== $content ? $content : $default;
+		$evaluation = isset( $resolution['evaluation'] ) && is_array( $resolution['evaluation'] )
+			? $resolution['evaluation']
+			: array();
+
+		$result['primitive']   = isset( $evaluation['primitive'] ) ? $evaluation['primitive'] : null;
+		$result['criteria']    = isset( $evaluation['criteria'] ) ? $evaluation['criteria'] : null;
+		$result['sufficiency'] = isset( $evaluation['sufficiency'] ) ? $evaluation['sufficiency'] : null;
+
+		return $result;
 	}
 
 	/**
 	 * Grade the retrieved context against the query using the evaluator.
 	 *
-	 * Sends a single Noul ("sufficient?") question and thresholds the returned
-	 * probability into a verdict. Any evaluator failure fails open (verdict
+	 * Issues the evaluation prompt's configured primitive (or the default Noul
+	 * "sufficient?" question) and maps the returned answer into a verdict.
+	 * Any evaluator failure or malformed configuration fails open (verdict
 	 * 'error'), so a broken evaluator never blocks answering.
 	 *
 	 * @since 1.0.0
@@ -7021,7 +7051,7 @@ class Gregius_Data_RAG_Service {
 	 * @param array  $options   RAG options.
 	 * @return array {
 	 *     @type string     $verdict 'correct'|'insufficient'|'error'.
-	 *     @type float|null $score   Noul probability (null on error).
+	 *     @type float|null $score   Primitive affirmative measure (null on error).
 	 *     @type string     $reason  Error code (on error) or empty.
 	 *     @type array      $usage   Token usage from the evaluation.
 	 *     @type string     $model   Model that answered.
@@ -7038,20 +7068,33 @@ class Gregius_Data_RAG_Service {
 			}
 		}
 
-		$state = $this->build_evaluation_state( $query, $chunk_texts );
+		$state       = $this->build_evaluation_state( $query, $chunk_texts );
+		$primitive   = $this->normalize_evaluation_primitive( $evaluator['primitive'] ?? null );
+		$criteria    = $evaluator['criteria'] ?? null;
+		$sufficiency = $evaluator['sufficiency'] ?? null;
 
-		$questions = array(
-			'sufficient' => array(
-				'type'         => 'noul',
-				'instructions' => $evaluator['instructions'],
-				'criteria'     => array(
-					'true'  => __( 'The retrieved context contains enough relevant information to answer the user\'s question.', 'gregius-data' ),
-					'false' => __( 'The retrieved context is missing key information needed to answer the user\'s question.', 'gregius-data' ),
-				),
-			),
-		);
+		if ( null !== $primitive ) {
+			$config_error = $this->evaluation_config_error( $primitive, $criteria, $sufficiency );
+			if ( '' !== $config_error ) {
+				$this->logger->log(
+					sprintf( 'RAG Service: Invalid evaluation configuration (%s); failing open', $config_error ),
+					'warning',
+					'rag',
+					$this->connection_name
+				);
 
-		$result = $this->call_evaluator_with_retry( $evaluator, $state, $questions );
+				return array(
+					'verdict' => 'error',
+					'score'   => null,
+					'reason'  => $config_error,
+					'usage'   => array(),
+					'model'   => $evaluator['model'],
+				);
+			}
+		}
+
+		$questions = $this->build_evaluation_questions( $evaluator['instructions'], $primitive, $criteria );
+		$result    = $this->call_evaluator_with_retry( $evaluator, $state, $questions );
 
 		if ( is_wp_error( $result ) ) {
 			$this->logger->log(
@@ -7071,24 +7114,198 @@ class Gregius_Data_RAG_Service {
 		}
 
 		$answer = $result['answers']['sufficient'] ?? array();
-		$score  = isset( $answer['noul'] ) ? (float) $answer['noul'] : null;
 
-		if ( null === $score ) {
+		return $this->interpret_evaluation_answer( $answer, $primitive, $threshold, $criteria, $sufficiency, $result, $evaluator );
+	}
+
+	/**
+	 * Normalize an evaluation primitive to a known value or null.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $primitive Raw primitive.
+	 * @return string|null 'noul'|'choice'|'score', or null when unset/invalid.
+	 */
+	private function normalize_evaluation_primitive( $primitive ) {
+		if ( ! is_string( $primitive ) ) {
+			return null;
+		}
+
+		$primitive = strtolower( trim( $primitive ) );
+
+		return in_array( $primitive, array( 'noul', 'choice', 'score' ), true ) ? $primitive : null;
+	}
+
+	/**
+	 * Build the typed evaluation question for a primitive (or the default Noul).
+	 *
+	 * @since 1.0.0
+	 * @param string      $instructions Evaluation instructions.
+	 * @param string|null $primitive    Primitive, or null for the default path.
+	 * @param array|null  $criteria     Primitive criteria (forwarded verbatim).
+	 * @return array Question map keyed by question id.
+	 */
+	private function build_evaluation_questions( $instructions, $primitive, $criteria ) {
+		$default_criteria = array(
+			'true'  => __( 'The retrieved context contains enough relevant information to answer the user\'s question.', 'gregius-data' ),
+			'false' => __( 'The retrieved context is missing key information needed to answer the user\'s question.', 'gregius-data' ),
+		);
+
+		if ( null === $primitive ) {
 			return array(
-				'verdict' => 'error',
-				'score'   => null,
-				'reason'  => 'missing_noul',
-				'usage'   => $result['usage'] ?? array(),
-				'model'   => $result['model'] ?? $evaluator['model'],
+				'sufficient' => array(
+					'type'         => 'noul',
+					'instructions' => $instructions,
+					'criteria'     => $default_criteria,
+				),
 			);
 		}
 
+		$question = array(
+			'type'         => $primitive,
+			'instructions' => $instructions,
+		);
+
+		if ( 'noul' === $primitive ) {
+			$question['criteria'] = is_array( $criteria ) ? $criteria : $default_criteria;
+		} else {
+			$question['criteria'] = $criteria;
+		}
+
 		return array(
-			'verdict' => $score >= $threshold ? 'correct' : 'insufficient',
+			'sufficient' => $question,
+		);
+	}
+
+	/**
+	 * Validate a configured evaluation primitive; return an error code or ''.
+	 *
+	 * @since 1.0.0
+	 * @param string     $primitive   Primitive.
+	 * @param array|null $criteria    Criteria.
+	 * @param array|null $sufficiency Sufficiency designation.
+	 * @return string Error code, or '' when valid.
+	 */
+	private function evaluation_config_error( $primitive, $criteria, $sufficiency ) {
+		if ( 'choice' === $primitive ) {
+			if ( ! is_array( $criteria ) || empty( $criteria ) || array_is_list( $criteria ) ) {
+				return 'invalid_choice_criteria';
+			}
+			if ( count( $criteria ) > 255 ) {
+				return 'too_many_choice_options';
+			}
+			$option = isset( $sufficiency['option'] ) ? $sufficiency['option'] : null;
+			if ( ! is_string( $option ) || '' === $option || ! array_key_exists( $option, $criteria ) ) {
+				return 'invalid_choice_sufficiency';
+			}
+			return '';
+		}
+
+		if ( 'score' === $primitive ) {
+			if ( ! is_array( $criteria ) || ! array_is_list( $criteria ) || count( $criteria ) < 2 || count( $criteria ) > 10 ) {
+				return 'invalid_score_criteria';
+			}
+			$level = isset( $sufficiency['level'] ) ? $sufficiency['level'] : null;
+			if ( ! is_int( $level ) || $level < 0 || $level >= count( $criteria ) ) {
+				return 'invalid_score_sufficiency';
+			}
+			return '';
+		}
+
+		// noul: criteria optional; when present it must be a {true, false} map.
+		if ( null !== $criteria ) {
+			if ( ! is_array( $criteria ) || ! isset( $criteria['true'], $criteria['false'] ) ) {
+				return 'invalid_noul_criteria';
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Interpret an evaluator answer into a verdict for the configured primitive.
+	 *
+	 * @since 1.0.0
+	 * @param array       $answer      Raw answer object.
+	 * @param string|null $primitive   Primitive (null for the default Noul path).
+	 * @param float       $threshold   Noul threshold.
+	 * @param array|null  $criteria    Criteria.
+	 * @param array|null  $sufficiency Sufficiency designation.
+	 * @param array       $result      Evaluator result (answers/model/usage).
+	 * @param array       $evaluator   Evaluator contract.
+	 * @return array Verdict array.
+	 */
+	private function interpret_evaluation_answer( $answer, $primitive, $threshold, $criteria, $sufficiency, $result, $evaluator ) {
+		$usage = $result['usage'] ?? array();
+		$model = $result['model'] ?? $evaluator['model'];
+
+		if ( null === $primitive || 'noul' === $primitive ) {
+			if ( ! isset( $answer['noul'] ) ) {
+				return $this->evaluation_error( 'missing_noul', $usage, $model );
+			}
+			$score = (float) $answer['noul'];
+
+			return array(
+				'verdict' => $score >= $threshold ? 'correct' : 'insufficient',
+				'score'   => $score,
+				'reason'  => '',
+				'usage'   => $usage,
+				'model'   => $model,
+			);
+		}
+
+		if ( 'choice' === $primitive ) {
+			$choice = isset( $answer['choice'] ) ? $answer['choice'] : null;
+			if ( ! is_string( $choice ) || '' === $choice || ! is_array( $criteria ) || ! array_key_exists( $choice, $criteria ) ) {
+				return $this->evaluation_error( 'invalid_choice_answer', $usage, $model );
+			}
+			$score             = isset( $answer['probabilities'][ $choice ] ) ? (float) $answer['probabilities'][ $choice ] : null;
+			$sufficient_option = isset( $sufficiency['option'] ) ? (string) $sufficiency['option'] : '';
+
+			return array(
+				'verdict' => $choice === $sufficient_option ? 'correct' : 'insufficient',
+				'score'   => $score,
+				'reason'  => '',
+				'usage'   => $usage,
+				'model'   => $model,
+			);
+		}
+
+		// score primitive.
+		if ( ! isset( $answer['score'] ) ) {
+			return $this->evaluation_error( 'missing_score', $usage, $model );
+		}
+		$score            = (float) $answer['score'];
+		$level_count      = is_array( $criteria ) ? count( $criteria ) : 0;
+		$sufficient_level = isset( $sufficiency['level'] ) ? (int) $sufficiency['level'] : 0;
+		if ( $score < 0 || $score >= $level_count ) {
+			return $this->evaluation_error( 'invalid_score_answer', $usage, $model );
+		}
+
+		return array(
+			'verdict' => $score >= $sufficient_level ? 'correct' : 'insufficient',
 			'score'   => $score,
 			'reason'  => '',
-			'usage'   => $result['usage'] ?? array(),
-			'model'   => $result['model'] ?? $evaluator['model'],
+			'usage'   => $usage,
+			'model'   => $model,
+		);
+	}
+
+	/**
+	 * Build a fail-open error verdict.
+	 *
+	 * @since 1.0.0
+	 * @param string $reason Error code.
+	 * @param array  $usage  Token usage.
+	 * @param string $model  Model id.
+	 * @return array Verdict array with verdict 'error'.
+	 */
+	private function evaluation_error( $reason, $usage, $model ) {
+		return array(
+			'verdict' => 'error',
+			'score'   => null,
+			'reason'  => $reason,
+			'usage'   => $usage,
+			'model'   => $model,
 		);
 	}
 

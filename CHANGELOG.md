@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Choice and score evaluation primitives for the evaluator prompt: an `evaluation` prompt can now select `noul`, `choice`, or `score`, define that primitive's criteria, and (for `choice`/`score`) a sufficiency designation — wired from the dashboard Prompts page through the REST API and prompt resolver to the retrieval-sufficiency evaluator.
+
 ### Removed
 - Stale `gg-intelligence/*` guest-route defaults from the `gregius_data_rag_guest_allowed_routes` allowlist (`gg-intelligence/v1/rag/conversations/nba-event`, `gg-intelligence/v1/rag/conversations/nba-lifecycle-event`, `gg-intelligence/v1/rag/conversations/pill-feedback`, `gg-intelligence/v1/rag/conversations/turn-feedback`); gregius-intelligence now registers these under `gregius-intelligence/v1` itself.
 

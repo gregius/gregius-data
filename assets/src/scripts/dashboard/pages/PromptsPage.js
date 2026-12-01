@@ -30,6 +30,12 @@ const DEFAULT_FORM = {
     status: 'draft',
     content: '',
     notes: '',
+    evaluation_primitive: '',
+    evaluation_criteria_text: '',
+    evaluation_true: '',
+    evaluation_false: '',
+    evaluation_option: '',
+    evaluation_level: '',
 };
 
 const promptStatusOptions = [
@@ -40,7 +46,119 @@ const promptStatusOptions = [
 const promptTypeOptions = [
     { label: __('System', 'gregius-data'), value: 'system' },
     { label: __('Security', 'gregius-data'), value: 'security' },
+    { label: __('Evaluation', 'gregius-data'), value: 'evaluation' },
 ];
+
+const evaluationPrimitiveOptions = [
+    { label: __('None (default Noul)', 'gregius-data'), value: '' },
+    { label: __('Noul', 'gregius-data'), value: 'noul' },
+    { label: __('Choice', 'gregius-data'), value: 'choice' },
+    { label: __('Score', 'gregius-data'), value: 'score' },
+];
+
+const parseChoiceOptions = (text) => {
+    const options = [];
+    text.split('\n').forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+            return;
+        }
+        const sepIndex = trimmed.indexOf(':');
+        if (sepIndex === -1) {
+            options.push({ label: trimmed, value: trimmed });
+            return;
+        }
+        const name = trimmed.slice(0, sepIndex).trim();
+        if (!name) {
+            return;
+        }
+        options.push({ label: name, value: name });
+    });
+    return options;
+};
+
+const criteriaToText = (primitive, criteria) => {
+    if (!criteria) {
+        return '';
+    }
+    if (primitive === 'score' && Array.isArray(criteria)) {
+        return criteria.join('\n');
+    }
+    if (primitive === 'choice' && criteria && typeof criteria === 'object') {
+        return Object.entries(criteria)
+            .map(([option, description]) => `${option}: ${description}`)
+            .join('\n');
+    }
+    return '';
+};
+
+const textToCriteria = (primitive, text) => {
+    if (primitive === 'choice') {
+        const criteria = {};
+        text.split('\n').forEach((line) => {
+            const trimmed = line.trim();
+            if (!trimmed) {
+                return;
+            }
+            const sepIndex = trimmed.indexOf(':');
+            if (sepIndex === -1) {
+                criteria[trimmed] = '';
+                return;
+            }
+            const name = trimmed.slice(0, sepIndex).trim();
+            const description = trimmed.slice(sepIndex + 1).trim();
+            if (name) {
+                criteria[name] = description;
+            }
+        });
+        return criteria;
+    }
+    if (primitive === 'score') {
+        return text.split('\n').map((line) => line.trim()).filter((line) => line.length > 0);
+    }
+    return null;
+};
+
+const buildEvaluationPayload = (form) => {
+    const primitive = form.evaluation_primitive || '';
+    if (!primitive) {
+        return { evaluation_primitive: '' };
+    }
+
+    if (primitive === 'noul') {
+        const criteria = {};
+        if (form.evaluation_true.trim() || form.evaluation_false.trim()) {
+            criteria.true = form.evaluation_true;
+            criteria.false = form.evaluation_false;
+        }
+        return {
+            evaluation_primitive: primitive,
+            evaluation_criteria: Object.keys(criteria).length ? criteria : null,
+        };
+    }
+
+    const criteria = textToCriteria(primitive, form.evaluation_criteria_text);
+
+    if (primitive === 'choice') {
+        const sufficiency = form.evaluation_option
+            ? { option: form.evaluation_option }
+            : null;
+        return {
+            evaluation_primitive: primitive,
+            evaluation_criteria: criteria,
+            evaluation_sufficiency: sufficiency,
+        };
+    }
+
+    // score
+    const level = form.evaluation_level === '' ? null : parseInt(form.evaluation_level, 10);
+    const sufficiency = level !== null && !Number.isNaN(level) ? { level } : null;
+    return {
+        evaluation_primitive: primitive,
+        evaluation_criteria: criteria,
+        evaluation_sufficiency: sufficiency,
+    };
+};
 
 const PromptsPage = () => {
     const [prompts, setPrompts] = useState([]);
@@ -83,6 +201,10 @@ const PromptsPage = () => {
     };
 
     const openEditModal = (prompt) => {
+        const primitive = prompt.evaluation_primitive || '';
+        const criteria = prompt.evaluation_criteria || null;
+        const sufficiency = prompt.evaluation_sufficiency || null;
+
         setEditingPrompt(prompt);
         setForm({
             title: prompt.title || '',
@@ -90,6 +212,12 @@ const PromptsPage = () => {
             status: prompt.status || 'draft',
             content: prompt.content || '',
             notes: prompt.notes || '',
+            evaluation_primitive: primitive,
+            evaluation_criteria_text: criteriaToText(primitive, criteria),
+            evaluation_true: primitive === 'noul' && criteria && criteria.true ? criteria.true : '',
+            evaluation_false: primitive === 'noul' && criteria && criteria.false ? criteria.false : '',
+            evaluation_option: primitive === 'choice' && sufficiency && sufficiency.option ? sufficiency.option : '',
+            evaluation_level: primitive === 'score' && sufficiency && sufficiency.level !== undefined && sufficiency.level !== null ? String(sufficiency.level) : '',
         });
         setError(null);
         setSuccess(null);
@@ -128,6 +256,7 @@ const PromptsPage = () => {
                     status: form.status,
                     content: form.content,
                     notes: form.notes,
+                    ...buildEvaluationPayload(form),
                 },
             };
 
@@ -369,6 +498,78 @@ const PromptsPage = () => {
                             onChange={(value) => updateFormField('notes', value)}
                             __nextHasNoMarginBottom={true}
                         />
+
+                        {form.prompt_type === 'evaluation' && (
+                            <>
+                                <SelectControl
+                                    label={__('Evaluation Primitive', 'gregius-data')}
+                                    value={form.evaluation_primitive}
+                                    options={evaluationPrimitiveOptions}
+                                    onChange={(value) => updateFormField('evaluation_primitive', value)}
+                                    __next40pxDefaultSize={true}
+                                    __nextHasNoMarginBottom={true}
+                                />
+                                {form.evaluation_primitive === 'noul' && (
+                                    <>
+                                        <TextControl
+                                            label={__('True Criteria', 'gregius-data')}
+                                            value={form.evaluation_true}
+                                            onChange={(value) => updateFormField('evaluation_true', value)}
+                                            __next40pxDefaultSize={true}
+                                            __nextHasNoMarginBottom={true}
+                                        />
+                                        <TextControl
+                                            label={__('False Criteria', 'gregius-data')}
+                                            value={form.evaluation_false}
+                                            onChange={(value) => updateFormField('evaluation_false', value)}
+                                            __next40pxDefaultSize={true}
+                                            __nextHasNoMarginBottom={true}
+                                        />
+                                    </>
+                                )}
+                                {form.evaluation_primitive === 'choice' && (
+                                    <>
+                                        <TextareaControl
+                                            label={__('Criteria (one "option: description" per line)', 'gregius-data')}
+                                            value={form.evaluation_criteria_text}
+                                            rows={4}
+                                            onChange={(value) => updateFormField('evaluation_criteria_text', value)}
+                                            __nextHasNoMarginBottom={true}
+                                        />
+                                        <SelectControl
+                                            label={__('Sufficient Option', 'gregius-data')}
+                                            value={form.evaluation_option}
+                                            options={[
+                                                { label: __('— select —', 'gregius-data'), value: '' },
+                                                ...parseChoiceOptions(form.evaluation_criteria_text),
+                                            ]}
+                                            onChange={(value) => updateFormField('evaluation_option', value)}
+                                            __next40pxDefaultSize={true}
+                                            __nextHasNoMarginBottom={true}
+                                        />
+                                    </>
+                                )}
+                                {form.evaluation_primitive === 'score' && (
+                                    <>
+                                        <TextareaControl
+                                            label={__('Levels (one per line, in order)', 'gregius-data')}
+                                            value={form.evaluation_criteria_text}
+                                            rows={4}
+                                            onChange={(value) => updateFormField('evaluation_criteria_text', value)}
+                                            __nextHasNoMarginBottom={true}
+                                        />
+                                        <TextControl
+                                            label={__('Sufficient Level Index', 'gregius-data')}
+                                            type="number"
+                                            value={form.evaluation_level}
+                                            onChange={(value) => updateFormField('evaluation_level', value)}
+                                            __next40pxDefaultSize={true}
+                                            __nextHasNoMarginBottom={true}
+                                        />
+                                    </>
+                                )}
+                            </>
+                        )}
 
                         <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', alignItems: 'center' }}>
                             <Button variant="primary" onClick={savePrompt} isBusy={isSubmitting}>

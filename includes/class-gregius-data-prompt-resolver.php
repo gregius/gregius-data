@@ -108,15 +108,62 @@ class Gregius_Data_Prompt_Resolver {
 		}
 
 		return array(
-			'content'  => $this->expand_tokens( $prompt_content ),
-			'metadata' => array(
+			'content'    => $this->expand_tokens( $prompt_content ),
+			'metadata'   => array(
 				'id'          => $prompt_id,
 				'version'     => $meta_version > 0 ? $meta_version : 1,
 				'hash'        => sanitize_text_field( $meta_hash ),
 				'source'      => $source,
 				'prompt_type' => $prompt_type,
 			),
+			'evaluation' => $this->resolve_evaluation_meta( $prompt_id ),
 		);
+	}
+
+	/**
+	 * Resolve a prompt's evaluation primitive, criteria, and sufficiency meta.
+	 *
+	 * Returns nulls when no primitive is configured, so consumers can fall back
+	 * to the default (Noul) evaluator path byte-for-byte.
+	 *
+	 * @since 1.0.0
+	 * @param int $prompt_id Prompt post ID.
+	 * @return array {
+	 *     @type string|null $primitive   Evaluation primitive, or null.
+	 *     @type array|null  $criteria    Primitive criteria (decoded), or null.
+	 *     @type array|null  $sufficiency Sufficiency designation (decoded), or null.
+	 * }
+	 */
+	private function resolve_evaluation_meta( $prompt_id ) {
+		$primitive = get_post_meta( $prompt_id, '_gregius_prompt_evaluation_primitive', true );
+		$primitive = is_string( $primitive ) ? sanitize_key( $primitive ) : '';
+		$primitive = in_array( $primitive, array( 'noul', 'choice', 'score' ), true ) ? $primitive : null;
+
+		return array(
+			'primitive'   => $primitive,
+			'criteria'    => $this->decode_evaluation_meta( get_post_meta( $prompt_id, '_gregius_prompt_evaluation_criteria', true ) ),
+			'sufficiency' => $this->decode_evaluation_meta( get_post_meta( $prompt_id, '_gregius_prompt_evaluation_sufficiency', true ) ),
+		);
+	}
+
+	/**
+	 * Decode a JSON-typed evaluation meta value.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $value Raw meta value (JSON string).
+	 * @return array|null Decoded array, or null when absent/invalid.
+	 */
+	private function decode_evaluation_meta( $value ) {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return null;
+		}
+
+		$decoded = json_decode( $value, true );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
+			return null;
+		}
+
+		return $decoded;
 	}
 
 	/**
