@@ -497,7 +497,7 @@ add_filter( 'gregius_data_rag_endpoint_permission', function( $allowed, $request
 #### `gregius_data_rag_guest_allowed_routes`
 - Type: Filter
 - Signature: `(string[] $routes): string[]`
-- Default: `['gregius-data/v1/rag/chat', 'gregius-data/v1/rag/journey/issue', 'gregius-data/v1/rag/journey/consume', 'gregius-data/v1/rag/journey/history', 'gg-intelligence/v1/rag/conversations/nba-event', 'gg-intelligence/v1/rag/conversations/nba-lifecycle-event', 'gg-intelligence/v1/rag/conversations/pill-feedback', 'gg-intelligence/v1/rag/conversations/turn-feedback', 'gregius-data/rag/stream']`
+- Default: `['gregius-data/v1/rag/chat', 'gregius-data/v1/rag/journey/issue', 'gregius-data/v1/rag/journey/consume', 'gregius-data/v1/rag/journey/history', 'gregius-data/rag/stream']`
 - Emitted in: `includes/hooks/class-gregius-data-rag-security-hooks.php`
 - Use case: extend the routes a guest may access when a block opts in.
 

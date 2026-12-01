@@ -257,10 +257,6 @@ class Gregius_Data_RAG_Security_Hooks {
 				'gregius-data/v1/rag/journey/issue',
 				'gregius-data/v1/rag/journey/consume',
 				'gregius-data/v1/rag/journey/history',
-				'gg-intelligence/v1/rag/conversations/nba-event',
-				'gg-intelligence/v1/rag/conversations/nba-lifecycle-event',
-				'gg-intelligence/v1/rag/conversations/pill-feedback',
-				'gg-intelligence/v1/rag/conversations/turn-feedback',
 				'gregius-data/rag/stream',
 			)
 		);
