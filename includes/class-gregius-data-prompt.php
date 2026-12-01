@@ -167,35 +167,50 @@ class Gregius_Data_Prompt {
 	 */
 	public function register_meta_fields() {
 		$meta_fields = array(
-			'_gregius_prompt_version'    => array(
+			'_gregius_prompt_version'                => array(
 				'type'              => 'integer',
 				'description'       => __( 'Prompt version number.', 'gregius-data' ),
 				'sanitize_callback' => 'absint',
 			),
-			'_gregius_prompt_status'     => array(
+			'_gregius_prompt_status'                 => array(
 				'type'              => 'string',
 				'description'       => __( 'Prompt lifecycle status.', 'gregius-data' ),
 				'sanitize_callback' => 'sanitize_key',
 			),
-			'_gregius_prompt_hash'       => array(
+			'_gregius_prompt_hash'                   => array(
 				'type'              => 'string',
 				'description'       => __( 'SHA256 hash of prompt content.', 'gregius-data' ),
 				'sanitize_callback' => 'sanitize_text_field',
 			),
-			'_gregius_prompt_notes'      => array(
+			'_gregius_prompt_notes'                  => array(
 				'type'              => 'string',
 				'description'       => __( 'Optional admin notes.', 'gregius-data' ),
 				'sanitize_callback' => 'sanitize_textarea_field',
 			),
-			'_gregius_prompt_selected'   => array(
+			'_gregius_prompt_selected'               => array(
 				'type'              => 'string',
 				'description'       => __( 'Whether this prompt is currently selected as active for its key+scope.', 'gregius-data' ),
 				'sanitize_callback' => 'sanitize_key',
 			),
-			'_gregius_prompt_is_factory' => array(
+			'_gregius_prompt_is_factory'             => array(
 				'type'              => 'string',
 				'description'       => __( 'Whether this prompt was created on plugin activation as the default prompt.', 'gregius-data' ),
 				'sanitize_callback' => 'sanitize_key',
+			),
+			'_gregius_prompt_evaluation_primitive'   => array(
+				'type'              => 'string',
+				'description'       => __( 'Evaluation primitive (noul, choice, or score).', 'gregius-data' ),
+				'sanitize_callback' => array( $this, 'sanitize_evaluation_primitive' ),
+			),
+			'_gregius_prompt_evaluation_criteria'    => array(
+				'type'              => 'string',
+				'description'       => __( 'Evaluation primitive criteria (JSON).', 'gregius-data' ),
+				'sanitize_callback' => array( $this, 'sanitize_evaluation_criteria' ),
+			),
+			'_gregius_prompt_evaluation_sufficiency' => array(
+				'type'              => 'string',
+				'description'       => __( 'Evaluation sufficiency designation (JSON).', 'gregius-data' ),
+				'sanitize_callback' => array( $this, 'sanitize_evaluation_sufficiency' ),
 			),
 		);
 
@@ -215,5 +230,71 @@ class Gregius_Data_Prompt {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Sanitize an evaluation primitive meta value.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $value Raw meta value.
+	 * @return string Valid primitive ('noul', 'choice', 'score') or ''.
+	 */
+	public function sanitize_evaluation_primitive( $value ) {
+		$value = is_string( $value ) ? sanitize_key( $value ) : '';
+
+		return in_array( $value, array( 'noul', 'choice', 'score' ), true ) ? $value : '';
+	}
+
+	/**
+	 * Sanitize evaluation criteria meta to a canonical JSON string.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $value Raw meta value (array/object or JSON string).
+	 * @return string JSON-encoded criteria, or '' when invalid.
+	 */
+	public function sanitize_evaluation_criteria( $value ) {
+		return $this->sanitize_evaluation_json( $value );
+	}
+
+	/**
+	 * Sanitize evaluation sufficiency meta to a canonical JSON string.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $value Raw meta value (array/object or JSON string).
+	 * @return string JSON-encoded sufficiency, or '' when invalid.
+	 */
+	public function sanitize_evaluation_sufficiency( $value ) {
+		return $this->sanitize_evaluation_json( $value );
+	}
+
+	/**
+	 * Canonicalize a JSON-typed evaluation meta value.
+	 *
+	 * Accepts a structured array/object (encoded as JSON) or a JSON string
+	 * (validated and re-encoded canonically). Returns '' when the value is not
+	 * decodable JSON.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $value Raw value.
+	 * @return string JSON-encoded value, or '' when invalid.
+	 */
+	private function sanitize_evaluation_json( $value ) {
+		if ( is_array( $value ) ) {
+			return wp_json_encode( $value );
+		}
+
+		if ( is_string( $value ) ) {
+			$value = trim( $value );
+			if ( '' === $value ) {
+				return '';
+			}
+
+			$decoded = json_decode( $value, true );
+			if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded ) ) {
+				return wp_json_encode( $decoded );
+			}
+		}
+
+		return '';
 	}
 }

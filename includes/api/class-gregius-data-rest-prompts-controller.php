@@ -145,12 +145,21 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 		$notes       = sanitize_textarea_field( (string) $request->get_param( 'notes' ) );
 		$prompt_type = $this->normalize_prompt_type( $request->get_param( 'prompt_type' ) );
 
+		$evaluation_primitive   = $request->has_param( 'evaluation_primitive' ) ? sanitize_key( (string) $request->get_param( 'evaluation_primitive' ) ) : '';
+		$evaluation_criteria    = $request->has_param( 'evaluation_criteria' ) ? $request->get_param( 'evaluation_criteria' ) : null;
+		$evaluation_sufficiency = $request->has_param( 'evaluation_sufficiency' ) ? $request->get_param( 'evaluation_sufficiency' ) : null;
+
 		if ( empty( $title ) || '' === trim( $content ) ) {
 			return new WP_Error(
 				'gregius_prompt_invalid',
 				__( 'Title and content are required.', 'gregius-data' ),
 				array( 'status' => 400 )
 			);
+		}
+
+		$evaluation_error = $this->validate_evaluation_config( $evaluation_primitive, $evaluation_criteria, $evaluation_sufficiency );
+		if ( is_wp_error( $evaluation_error ) ) {
+			return $evaluation_error;
 		}
 
 		if ( ! in_array( $status, array( 'draft', 'published' ), true ) ) {
@@ -176,6 +185,7 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 		}
 
 		$this->write_prompt_meta( $post_id, $version, $status, $hash, $notes );
+		$this->write_evaluation_meta( $post_id, $evaluation_primitive, $evaluation_criteria, $evaluation_sufficiency );
 		$this->set_prompt_type( $post_id, $prompt_type );
 
 		$post = get_post( $post_id );
@@ -235,6 +245,18 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 			);
 		}
 
+		$evaluation_provided = $request->has_param( 'evaluation_primitive' );
+		if ( $evaluation_provided ) {
+			$evaluation_primitive   = sanitize_key( (string) $request->get_param( 'evaluation_primitive' ) );
+			$evaluation_criteria    = $request->has_param( 'evaluation_criteria' ) ? $request->get_param( 'evaluation_criteria' ) : null;
+			$evaluation_sufficiency = $request->has_param( 'evaluation_sufficiency' ) ? $request->get_param( 'evaluation_sufficiency' ) : null;
+
+			$evaluation_error = $this->validate_evaluation_config( $evaluation_primitive, $evaluation_criteria, $evaluation_sufficiency );
+			if ( is_wp_error( $evaluation_error ) ) {
+				return $evaluation_error;
+			}
+		}
+
 		if ( ! in_array( $status, array( 'draft', 'published' ), true ) ) {
 			$status = 'draft';
 		}
@@ -259,6 +281,9 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 
 		$hash = $this->hash_content( $content );
 		$this->write_prompt_meta( $post_id, $version, $status, $hash, $notes );
+		if ( $evaluation_provided ) {
+			$this->write_evaluation_meta( $post_id, $evaluation_primitive, $evaluation_criteria, $evaluation_sufficiency );
+		}
 		$this->set_prompt_type( $post_id, $prompt_type );
 
 		if ( 'draft' === $status ) {
@@ -356,31 +381,45 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 	 */
 	private function get_item_schema_args() {
 		return array(
-			'title'       => array(
+			'title'                  => array(
 				'required'          => false,
 				'type'              => 'string',
 				'sanitize_callback' => 'sanitize_text_field',
 			),
-			'content'     => array(
+			'content'                => array(
 				'required' => false,
 				'type'     => 'string',
 			),
-			'status'      => array(
+			'status'                 => array(
 				'required'          => false,
 				'type'              => 'string',
 				'enum'              => array( 'draft', 'published' ),
 				'sanitize_callback' => 'sanitize_key',
 			),
-			'notes'       => array(
+			'notes'                  => array(
 				'required'          => false,
 				'type'              => 'string',
 				'sanitize_callback' => 'sanitize_textarea_field',
 			),
-			'prompt_type' => array(
+			'prompt_type'            => array(
 				'required'          => false,
 				'type'              => 'string',
 				'enum'              => array( 'system', 'security', 'evaluation' ),
 				'sanitize_callback' => 'sanitize_key',
+			),
+			'evaluation_primitive'   => array(
+				'required'          => false,
+				'type'              => 'string',
+				'enum'              => array( '', 'noul', 'choice', 'score' ),
+				'sanitize_callback' => 'sanitize_key',
+			),
+			'evaluation_criteria'    => array(
+				'required' => false,
+				'type'     => array( 'object', 'array' ),
+			),
+			'evaluation_sufficiency' => array(
+				'required' => false,
+				'type'     => array( 'object', 'array' ),
 			),
 		);
 	}
@@ -392,20 +431,60 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 	 * @return array
 	 */
 	private function prepare_prompt_output( $post ) {
-		return array(
-			'id'          => (int) $post->ID,
-			'title'       => $post->post_title,
-			'content'     => $post->post_content,
-			'prompt_type' => $this->get_prompt_type( $post->ID ),
-			'notes'       => (string) get_post_meta( $post->ID, '_gregius_prompt_notes', true ),
-			'version'     => (int) get_post_meta( $post->ID, '_gregius_prompt_version', true ),
-			'status'      => '' !== (string) get_post_meta( $post->ID, '_gregius_prompt_status', true ) ? (string) get_post_meta( $post->ID, '_gregius_prompt_status', true ) : 'draft',
-			'selected'    => '1' === get_post_meta( $post->ID, '_gregius_prompt_selected', true ),
-			'is_factory'  => '1' === get_post_meta( $post->ID, '_gregius_prompt_is_factory', true ),
-			'hash'        => '' !== (string) get_post_meta( $post->ID, '_gregius_prompt_hash', true ) ? (string) get_post_meta( $post->ID, '_gregius_prompt_hash', true ) : $this->hash_content( $post->post_content ),
-			// phpcs:ignore PHPCompatibility.Extensions.RemovedExtensions.mysql_DeprecatedRemoved -- mysql_to_rfc3339() is a WordPress core function, not the deprecated mysql_ extension.
-			'modified'    => mysql_to_rfc3339( '' !== $post->post_modified_gmt ? $post->post_modified_gmt : $post->post_modified ),
+		return array_merge(
+			array(
+				'id'          => (int) $post->ID,
+				'title'       => $post->post_title,
+				'content'     => $post->post_content,
+				'prompt_type' => $this->get_prompt_type( $post->ID ),
+				'notes'       => (string) get_post_meta( $post->ID, '_gregius_prompt_notes', true ),
+				'version'     => (int) get_post_meta( $post->ID, '_gregius_prompt_version', true ),
+				'status'      => '' !== (string) get_post_meta( $post->ID, '_gregius_prompt_status', true ) ? (string) get_post_meta( $post->ID, '_gregius_prompt_status', true ) : 'draft',
+				'selected'    => '1' === get_post_meta( $post->ID, '_gregius_prompt_selected', true ),
+				'is_factory'  => '1' === get_post_meta( $post->ID, '_gregius_prompt_is_factory', true ),
+				'hash'        => '' !== (string) get_post_meta( $post->ID, '_gregius_prompt_hash', true ) ? (string) get_post_meta( $post->ID, '_gregius_prompt_hash', true ) : $this->hash_content( $post->post_content ),
+				// phpcs:ignore PHPCompatibility.Extensions.RemovedExtensions.mysql_DeprecatedRemoved -- mysql_to_rfc3339() is a WordPress core function, not the deprecated mysql_ extension.
+				'modified'    => mysql_to_rfc3339( '' !== $post->post_modified_gmt ? $post->post_modified_gmt : $post->post_modified ),
+			),
+			$this->prepare_evaluation_output( $post->ID )
 		);
+	}
+
+	/**
+	 * Read a prompt's evaluation meta into dashboard output.
+	 *
+	 * @since 1.0.0
+	 * @param int $post_id Prompt post ID.
+	 * @return array Evaluation primitive, criteria, and sufficiency.
+	 */
+	private function prepare_evaluation_output( $post_id ) {
+		$primitive = get_post_meta( $post_id, '_gregius_prompt_evaluation_primitive', true );
+
+		return array(
+			'evaluation_primitive'   => is_string( $primitive ) ? $primitive : '',
+			'evaluation_criteria'    => $this->decode_meta_json( get_post_meta( $post_id, '_gregius_prompt_evaluation_criteria', true ) ),
+			'evaluation_sufficiency' => $this->decode_meta_json( get_post_meta( $post_id, '_gregius_prompt_evaluation_sufficiency', true ) ),
+		);
+	}
+
+	/**
+	 * Decode a JSON-typed evaluation meta value.
+	 *
+	 * @since 1.0.0
+	 * @param mixed $value Raw meta value (JSON string).
+	 * @return array|null Decoded array, or null when absent/invalid.
+	 */
+	private function decode_meta_json( $value ) {
+		if ( ! is_string( $value ) || '' === trim( $value ) ) {
+			return null;
+		}
+
+		$decoded = json_decode( $value, true );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
+			return null;
+		}
+
+		return $decoded;
 	}
 
 	/**
@@ -422,6 +501,120 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 		update_post_meta( $post_id, '_gregius_prompt_status', $status );
 		update_post_meta( $post_id, '_gregius_prompt_hash', $hash );
 		update_post_meta( $post_id, '_gregius_prompt_notes', $notes );
+	}
+
+	/**
+	 * Write (or clear) a prompt's evaluation meta.
+	 *
+	 * @since 1.0.0
+	 * @param int         $post_id     Prompt post ID.
+	 * @param string      $primitive   Evaluation primitive, or '' to clear.
+	 * @param array|null  $criteria    Criteria, or null when absent.
+	 * @param array|null  $sufficiency Sufficiency designation, or null when absent.
+	 */
+	private function write_evaluation_meta( $post_id, $primitive, $criteria, $sufficiency ) {
+		if ( '' === $primitive ) {
+			delete_post_meta( $post_id, '_gregius_prompt_evaluation_primitive' );
+			delete_post_meta( $post_id, '_gregius_prompt_evaluation_criteria' );
+			delete_post_meta( $post_id, '_gregius_prompt_evaluation_sufficiency' );
+
+			return;
+		}
+
+		update_post_meta( $post_id, '_gregius_prompt_evaluation_primitive', $primitive );
+
+		if ( is_array( $criteria ) ) {
+			update_post_meta( $post_id, '_gregius_prompt_evaluation_criteria', wp_json_encode( $criteria ) );
+		} else {
+			delete_post_meta( $post_id, '_gregius_prompt_evaluation_criteria' );
+		}
+
+		if ( is_array( $sufficiency ) ) {
+			update_post_meta( $post_id, '_gregius_prompt_evaluation_sufficiency', wp_json_encode( $sufficiency ) );
+		} else {
+			delete_post_meta( $post_id, '_gregius_prompt_evaluation_sufficiency' );
+		}
+	}
+
+	/**
+	 * Validate an evaluation configuration against the selected primitive.
+	 *
+	 * @since 1.0.0
+	 * @param string     $primitive   Evaluation primitive, or '' for none.
+	 * @param array|null $criteria    Criteria.
+	 * @param array|null $sufficiency Sufficiency designation.
+	 * @return WP_Error|null WP_Error with a 400 status when invalid, null when valid.
+	 */
+	private function validate_evaluation_config( $primitive, $criteria, $sufficiency ) {
+		if ( '' === $primitive ) {
+			return null;
+		}
+
+		if ( ! in_array( $primitive, array( 'noul', 'choice', 'score' ), true ) ) {
+			return new WP_Error(
+				'gregius_prompt_invalid_evaluation',
+				__( 'Unknown evaluation primitive.', 'gregius-data' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		if ( 'choice' === $primitive ) {
+			if ( ! is_array( $criteria ) || empty( $criteria ) || array_is_list( $criteria ) ) {
+				return new WP_Error(
+					'gregius_prompt_invalid_evaluation',
+					__( 'Choice criteria must be a non-empty map of option to description.', 'gregius-data' ),
+					array( 'status' => 400 )
+				);
+			}
+			if ( count( $criteria ) > 255 ) {
+				return new WP_Error(
+					'gregius_prompt_invalid_evaluation',
+					__( 'Choice criteria may have at most 255 options.', 'gregius-data' ),
+					array( 'status' => 400 )
+				);
+			}
+			$option = is_array( $sufficiency ) && isset( $sufficiency['option'] ) ? $sufficiency['option'] : null;
+			if ( ! is_string( $option ) || '' === $option || ! array_key_exists( $option, $criteria ) ) {
+				return new WP_Error(
+					'gregius_prompt_invalid_evaluation',
+					__( 'The sufficient option must be one of the criteria options.', 'gregius-data' ),
+					array( 'status' => 400 )
+				);
+			}
+
+			return null;
+		}
+
+		if ( 'score' === $primitive ) {
+			if ( ! is_array( $criteria ) || ! array_is_list( $criteria ) || count( $criteria ) < 2 || count( $criteria ) > 10 ) {
+				return new WP_Error(
+					'gregius_prompt_invalid_evaluation',
+					__( 'Score criteria must be an ordered array of 2 to 10 levels.', 'gregius-data' ),
+					array( 'status' => 400 )
+				);
+			}
+			$level = is_array( $sufficiency ) && isset( $sufficiency['level'] ) ? $sufficiency['level'] : null;
+			if ( ! is_int( $level ) || $level < 0 || $level >= count( $criteria ) ) {
+				return new WP_Error(
+					'gregius_prompt_invalid_evaluation',
+					__( 'The sufficient level must be a level index within the criteria.', 'gregius-data' ),
+					array( 'status' => 400 )
+				);
+			}
+
+			return null;
+		}
+
+		// noul: criteria optional; when present it must be a {true, false} map.
+		if ( null !== $criteria && ( ! is_array( $criteria ) || ! isset( $criteria['true'], $criteria['false'] ) ) ) {
+			return new WP_Error(
+				'gregius_prompt_invalid_evaluation',
+				__( 'Noul criteria must be a map with "true" and "false" keys.', 'gregius-data' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		return null;
 	}
 
 	/**

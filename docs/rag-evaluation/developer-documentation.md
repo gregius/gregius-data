@@ -390,15 +390,19 @@ thresholds a Noul probability into a verdict).
 
 `evaluate()` accepts a `$questions` map of `question-id => question object`,
 each carrying a `type`, an `instructions` string, and an optional `criteria`
-map. The shipped integration emits only the **Noul** question type:
+map. The evaluator issues one typed question for the evaluation prompt's
+configured primitive:
 
-```json
-{ "type": "noul", "instructions": "…", "criteria": { "true": "…", "false": "…" } }
-```
+- **Noul** — `{ "type": "noul", "instructions": "…", "criteria": { "true": "…", "false": "…" } }`.
+  A Noul answer carries its probability under the `noul` key (a float in `[0, 1]`).
+- **Choice** — `{ "type": "choice", "instructions": "…", "criteria": { "<option>": "<description>", … } }`.
+  A Choice answer carries the selected option under `choice`, plus `confidence` and per-option `probabilities`.
+- **Score** — `{ "type": "score", "instructions": "…", "criteria": [ "<level0>", "<level1>", … ] }`.
+  A Score answer carries a fractional level under `score` (a float in `[0, N-1]`).
 
-A Noul answer carries its probability under the `noul` key (a float in
-`[0, 1]`). No other question type (`choice`, `score`) is emitted by shipped
-code.
+The primitive and its criteria come from the evaluation prompt's postmeta, not
+the prompt content. A prompt with no primitive configured falls back to the
+default Noul question (thresholded by `gregius_data_rag_evaluator_threshold`).
 
 ### 12.5 Retrieval-sufficiency evaluation (RAG service)
 
@@ -409,26 +413,35 @@ time and are internal to the RAG pipeline, distinct from the dataset runner.
 
 | Method | Signature |
 |---|---|
-| `resolve_evaluator` | `private function resolve_evaluator( $options )` |
-| `resolve_evaluation_instructions` | `private function resolve_evaluation_instructions( $options )` |
+| `resolve_evaluator` | `protected function resolve_evaluator( $options )` |
+| `resolve_evaluation_prompt` | `private function resolve_evaluation_prompt( $options )` |
 | `evaluate_retrieval_sufficiency` | `private function evaluate_retrieval_sufficiency( $query, $chunks, $evaluator, $options )` |
+| `normalize_evaluation_primitive` | `private function normalize_evaluation_primitive( $primitive )` |
+| `build_evaluation_questions` | `private function build_evaluation_questions( $instructions, $primitive, $criteria )` |
+| `evaluation_config_error` | `private function evaluation_config_error( $primitive, $criteria, $sufficiency )` |
+| `interpret_evaluation_answer` | `private function interpret_evaluation_answer( $answer, $primitive, $threshold, $criteria, $sufficiency, $result, $evaluator )` |
 | `call_evaluator_with_retry` | `private function call_evaluator_with_retry( $evaluator, $state, $questions )` |
 | `is_transient_evaluator_error` | `private function is_transient_evaluator_error( $error )` |
 | `build_evaluation_state` | `private function build_evaluation_state( $query, $chunk_texts )` |
 | `retrieve_single_path_with_evaluation` | `private function retrieve_single_path_with_evaluation( $query, $search_query, $tool_selection, $options, $progress_callback )` |
 | `select_corrective_action` | `private function select_corrective_action( $search_query, $retrieval_outcome, $options )` |
 
-`evaluate_retrieval_sufficiency()` sends one Noul "sufficient?" question and
-thresholds the returned probability (filter
-`gregius_data_rag_evaluator_threshold`, default `0.5`) into a verdict of
-`correct`, `insufficient`, or `error`. Evaluator failures fail open (verdict
+`evaluate_retrieval_sufficiency()` issues the evaluation prompt's configured
+primitive (Noul, Choice, or Score) and maps the answer into a verdict of
+`correct`, `insufficient`, or `error`:
+
+- Noul: `correct` when `noul >= gregius_data_rag_evaluator_threshold` (default `0.5`).
+- Choice: `correct` when the selected `choice` equals the designated sufficient option.
+- Score: `correct` when `score >=` the designated sufficient level index.
+
+Invalid/incomplete configuration and evaluator failures fail open (verdict
 `error`) and never block answer generation.
 
 ### 12.6 Evaluator filters
 
 | Filter | Default | Purpose |
 |---|---|---|
-| `gregius_data_rag_evaluator_threshold` | `0.5` | Noul probability above which retrieval is graded `correct`. |
+| `gregius_data_rag_evaluator_threshold` | `0.5` | Noul probability above which retrieval is graded `correct` (Noul primitive only; Choice and Score use the prompt's sufficiency designation). |
 | `gregius_data_rag_evaluator_max_reformulations` | `1` | Maximum corrective query rewrites per request. |
 | `gregius_data_rag_evaluator_retry_attempts` | `1` | Retry count for transient evaluator failures. |
 | `gregius_data_rag_evaluation_framework_adapter` | — | Extends framework adapter dispatch (see section 8). |

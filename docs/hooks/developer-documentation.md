@@ -348,7 +348,7 @@ These filters tune the observe-only evaluator and its corrective rewrite loop.
 - Signature: `(float $threshold, string $connection_name, string $query, array $options): float`
 - Default: `0.5`
 - Emitted in: `includes/rag/class-gregius-data-rag-service.php`
-- Use case: tune the Noul probability above which the retrieved context is graded `correct` vs `insufficient`.
+- Use case: tune the Noul probability above which the retrieved context is graded `correct` vs `insufficient` (Noul primitive only; Choice and Score use the evaluation prompt's sufficiency designation).
 
 #### `gregius_data_rag_evaluator_max_reformulations`
 - Type: Filter

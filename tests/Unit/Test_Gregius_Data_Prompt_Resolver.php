@@ -206,4 +206,96 @@ class Test_Gregius_Data_Prompt_Resolver extends PHPUnit\Framework\TestCase {
 		$hash2    = $reflection->invoke( $resolver, 'World' );
 		$this->assertNotSame( $hash1, $hash2 );
 	}
+
+	public function test_resolve_prompt_surfaces_evaluation_meta() {
+		$resolver = new Gregius_Data_Prompt_Resolver();
+
+		Functions\when( 'get_post' )->alias(
+			function ( $id ) {
+				return (object) array(
+					'ID'           => $id,
+					'post_type'    => 'gregius_prompt',
+					'post_status'  => 'publish',
+					'post_content' => 'Grade this context.',
+					'post_title'   => 'Evaluator',
+				);
+			}
+		);
+
+		Functions\when( 'get_post_meta' )->alias(
+			function ( $post_id, $key, $single = false ) {
+				$meta  = array(
+					'_gregius_prompt_status'               => 'published',
+					'_gregius_prompt_version'              => '1',
+					'_gregius_prompt_hash'                 => 'abc',
+					'_gregius_prompt_evaluation_primitive' => 'choice',
+					'_gregius_prompt_evaluation_criteria'  => '{"satisfied":"Full","partial":"Part"}',
+					'_gregius_prompt_evaluation_sufficiency' => '{"option":"satisfied"}',
+				);
+				$value = $meta[ $key ] ?? '';
+				return $single ? $value : array( $value );
+			}
+		);
+
+		Functions\when( 'taxonomy_exists' )->justReturn( true );
+		Functions\when( 'wp_get_object_terms' )->alias(
+			function ( $id, $taxonomy, $args = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- wp_get_object_terms() stub signature.
+				return array( 'evaluation' );
+			}
+		);
+
+		$result = $resolver->resolve_prompt( 7, 'evaluation' );
+		$this->assertIsArray( $result );
+		$this->assertArrayHasKey( 'evaluation', $result );
+		$this->assertSame( 'choice', $result['evaluation']['primitive'] );
+		$this->assertSame(
+			array(
+				'satisfied' => 'Full',
+				'partial'   => 'Part',
+			),
+			$result['evaluation']['criteria']
+		);
+		$this->assertSame( array( 'option' => 'satisfied' ), $result['evaluation']['sufficiency'] );
+	}
+
+	public function test_resolve_prompt_ignores_criteria_looking_content() {
+		$resolver = new Gregius_Data_Prompt_Resolver();
+
+		Functions\when( 'get_post' )->alias(
+			function ( $id ) {
+				return (object) array(
+					'ID'           => $id,
+					'post_type'    => 'gregius_prompt',
+					'post_status'  => 'publish',
+					'post_content' => 'Criteria: { "true": "yes", "false": "no" }',
+					'post_title'   => 'Evaluator',
+				);
+			}
+		);
+
+		Functions\when( 'get_post_meta' )->alias(
+			function ( $post_id, $key, $single = false ) {
+				$meta  = array(
+					'_gregius_prompt_status'  => 'published',
+					'_gregius_prompt_version' => '1',
+					'_gregius_prompt_hash'    => 'abc',
+				);
+				$value = $meta[ $key ] ?? '';
+				return $single ? $value : array( $value );
+			}
+		);
+
+		Functions\when( 'taxonomy_exists' )->justReturn( true );
+		Functions\when( 'wp_get_object_terms' )->alias(
+			function ( $id, $taxonomy, $args = array() ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- wp_get_object_terms() stub signature.
+				return array( 'evaluation' );
+			}
+		);
+
+		$result = $resolver->resolve_prompt( 7, 'evaluation' );
+		$this->assertIsArray( $result );
+		$this->assertNull( $result['evaluation']['primitive'] );
+		$this->assertNull( $result['evaluation']['criteria'] );
+		$this->assertNull( $result['evaluation']['sufficiency'] );
+	}
 }

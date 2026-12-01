@@ -275,10 +275,14 @@ Source:
 - `includes/rag/class-gregius-data-rag-service.php`
 - `includes/ai/providers/class-gregius-data-typesafe-provider.php`
 
-The evaluation prompt instructs the optional **evaluator model** (TypeSafe Jev, model type `evaluator`) to judge whether the retrieved context sufficiently answers a query. The RAG service resolves it with `resolve_prompt( 0, 'evaluation' )` and runs the retrieval-sufficiency evaluation.
+The evaluation prompt instructs the optional **evaluator model** (TypeSafe Jev, model type `evaluator`) to judge whether the retrieved context sufficiently answers a query. The RAG service resolves it with `resolve_prompt( 0, 'evaluation' )` and runs the retrieval-sufficiency evaluation. An `evaluation` prompt may carry an evaluation primitive (`noul` | `choice` | `score`), that primitive's criteria, and (for `choice`/`score`) a sufficiency designation, stored as prompt postmeta (`_gregius_prompt_evaluation_primitive`, `_gregius_prompt_evaluation_criteria`, `_gregius_prompt_evaluation_sufficiency`) and surfaced by the prompt resolver alongside `content`.
 
 Behavior:
-- The evaluator answers a single `noul` question; the returned probability is thresholded by `gregius_data_rag_evaluator_threshold` (default `0.5`) into `correct | insufficient`.
+- The evaluator issues the configured primitive's typed question — the prompt content as `instructions`, the configured `criteria` forwarded verbatim — and maps the answer into `correct | insufficient | error`.
+- `noul`: `correct` when the returned probability is `>= gregius_data_rag_evaluator_threshold` (default `0.5`).
+- `choice`: `correct` when the selected option equals the designated sufficient option.
+- `score`: `correct` when the returned score is `>=` the designated sufficient level index.
+- A prompt with no primitive configured behaves as before (default `noul`, `0.5` threshold); invalid/incomplete configuration fails open (`error`) and never blocks the answer.
 - The verdict is recorded in `metadata.retrieval.evaluation` (`final_verdict`, `score`, `reformulations`, `passes`) but is **observe-only** — it never gates answer generation.
 - On `insufficient` (or empty retrieval), the agentic model selects a corrective step (`rewrite_query` or `respond_directly`), bounded by `gregius_data_rag_evaluator_max_reformulations` (default `1`).
 - The evaluator fails open: timeout, rate-limit, or malformed responses never block the answer.
