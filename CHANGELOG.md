@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-03
+
+### Added
+- Public evaluator extension point: `gregius_data_evaluate_batch( string $state, array $questions, array $options )` runs a batched evaluation against a state/evidence string and emits the `gregius_data_evaluator_result` filter (arity 4), so dependent plugins can run batched evaluations without owning the TypeSafe client. Fail-open (returns a `WP_Error`, never throws), retry-once for transient errors, and documented in `docs/hooks/developer-documentation.md`.
+
+### Changed
+- The `gregius_data_rag_response` filter result now always carries `chunks` (an empty array on the abstain path) alongside `answer`, `sources`, and `metadata.citation_sources`, so the result shape is consistent across the success and abstain paths.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added

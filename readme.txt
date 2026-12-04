@@ -3,7 +3,7 @@ Contributors: hectorjarquin, gregiusteam
 Tags: ai, rag, semantic search, postgresql, embeddings
 Requires at least: 6.9
 Tested up to: 7.1
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 Requires PHP: 8.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -170,6 +170,10 @@ Visit the contributor profiles on WordPress.org:
 
 == Changelog ==
 
+= 1.2.0 =
+* Added a public evaluator extension point — gregius_data_evaluate_batch() plus the gregius_data_evaluator_result filter — so dependent plugins can run batched evaluations without owning the TypeSafe client
+* The gregius_data_rag_response result now always carries chunks (empty on the abstain path) for a consistent result shape
+
 = 1.1.0 =
 * Added choice and score evaluation primitives for the evaluator prompt: an evaluation prompt can now select noul, choice, or score, define its criteria, and (for choice/score) a sufficiency designation, wired from the dashboard Prompts page through the REST API and prompt resolver to the retrieval-sufficiency evaluator
 * Removed stale gg-intelligence/* guest-route defaults from the gregius_data_rag_guest_allowed_routes allowlist (gregius-intelligence now registers these under gregius-intelligence/v1 itself)
@@ -220,6 +224,9 @@ https://github.com/gregius/gregius-data
 This plugin uses composer for PHP dependency management and @wordpress/scripts for asset compilation. Source JavaScript lives in `assets/src/` and compiles to `assets/build/`. All PHP source is human-readable.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+No action required — no schema or database changes.
 
 = 1.1.0 =
 No action required — no schema or database changes.

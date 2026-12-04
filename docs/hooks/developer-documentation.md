@@ -341,7 +341,15 @@ Guidance:
 
 ### 2.10 RAG Evaluator Hooks
 
-These filters tune the observe-only evaluator and its corrective rewrite loop.
+The public evaluation entry point, plus the filters that tune the observe-only
+retrieval-sufficiency evaluator and its corrective rewrite loop.
+
+#### `gregius_data_evaluator_result`
+- Type: Filter
+- Signature: `(mixed $result, string $state, array $questions, array $options)` (arity 4)
+- Default: `null`
+- Emitted in: `includes/ai/functions-gregius-data-evaluator.php`
+- Use case: run a batched evaluation against a state/evidence string through the public entry point `gregius_data_evaluate_batch( string $state, array $questions, array $options ): array|WP_Error`, and override or post-process the per-item `{answers, model, usage}` result. Return a non-null value to short-circuit the default producer; return `null` (the seed) to defer to it. When no evaluator model is resolvable, or evaluation fails at the batch level, the producer returns a `WP_Error` (fail-open) — never a throw.
 
 #### `gregius_data_rag_evaluator_threshold`
 - Type: Filter
@@ -387,6 +395,7 @@ These hooks are in active code and useful for advanced integrations, but should 
 - Type: Filter
 - Signature: `(array $result, string $query): array`
 - Emitted in: `includes/rag/class-gregius-data-rag-service.php`
+- Result shape: `{ answer, chunks, sources, metadata }` — `chunks` is the finalized context chunks (an empty array on the abstain path) and `metadata.citation_sources` carries the resolved citations. `isset($result['chunks'])` is now always true on both the success and abstain paths, so key presence is no longer an abstain discriminator; test `empty($result['chunks'])` instead.
 
 #### `gregius_data_rag_sources`
 - Type: Filter
@@ -802,8 +811,8 @@ add_filter( 'gregius_data_rag_tools', function( $tools, $context ) {
 
 | Metric | Count | Notes |
 |---|---:|---|
-| Emitted hooks discovered in code | 115 | 112 static + 3 dynamic templates, from a multiline-aware scan of `do_action`/`apply_filters` across `includes/`, `blocks/`, and the plugin root |
-| Documented hooks in this reference | 115 | All emitted hooks covered across Tier 1/2/3 plus dynamic families |
+| Emitted hooks discovered in code | 116 | 113 static + 3 dynamic templates, from a multiline-aware scan of `do_action`/`apply_filters` across `includes/`, `blocks/`, and the plugin root |
+| Documented hooks in this reference | 116 | All emitted hooks covered across Tier 1/2/3 plus dynamic families |
 | Emitted hooks missing from docs | 0 | None |
 | Documented hooks with no emission site | 0 | Stale orphan hooks removed (see Last Audit) |
 
@@ -830,10 +839,10 @@ print('\n'.join(sorted(names)))
 PY
 ```
 
-Then confirm each emitted name appears in this reference (and vice-versa). The scan above misses the 3 per-table delete-batch names emitted via `$table_config['hook']` in `includes/api/class-gregius-data-rest-sync-controller.php` (`gregius_data_sync_delete_batch_size_wp_posts_chunks`, `gregius_data_sync_delete_batch_size_wp_posts_clean`, `gregius_data_sync_delete_batch_size_wp_posts`) and the 3 dynamic templates `gregius_data_rag_tool_{$tool_name}` / `{$forced_tool}` / `{$action_name}` (documented as the `gregius_data_rag_tool_{name}` family) — add these to reach the full 112 static + 3 dynamic = 115.
+Then confirm each emitted name appears in this reference (and vice-versa). The scan above misses the 3 per-table delete-batch names emitted via `$table_config['hook']` in `includes/api/class-gregius-data-rest-sync-controller.php` (`gregius_data_sync_delete_batch_size_wp_posts_chunks`, `gregius_data_sync_delete_batch_size_wp_posts_clean`, `gregius_data_sync_delete_batch_size_wp_posts`) and the 3 dynamic templates `gregius_data_rag_tool_{$tool_name}` / `{$forced_tool}` / `{$action_name}` (documented as the `gregius_data_rag_tool_{name}` family) — add these to reach the full 113 static + 3 dynamic = 116.
 
 ### Last Audit
 
 - **Date**: November 21, 2026
 - **Scope**: Code-as-truth reconciliation. Removed the orphan filter gregius_data_rag_entity_summary_meta_key (documented with no emission site in code); aligned the public documentation HTML with the live `gregius_data_` hook namespace; normalized legacy terminology; confirmed every remaining documented hook resolves to a live `do_action`/`apply_filters` emission site.
-- **Result**: 112 static + 3 dynamic emitted hooks documented; parity PASS.
+- **Result**: 113 static + 3 dynamic emitted hooks documented; parity PASS.

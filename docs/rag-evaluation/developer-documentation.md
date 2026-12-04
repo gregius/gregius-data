@@ -421,10 +421,14 @@ time and are internal to the RAG pipeline, distinct from the dataset runner.
 | `evaluation_config_error` | `private function evaluation_config_error( $primitive, $criteria, $sufficiency )` |
 | `interpret_evaluation_answer` | `private function interpret_evaluation_answer( $answer, $primitive, $threshold, $criteria, $sufficiency, $result, $evaluator )` |
 | `call_evaluator_with_retry` | `private function call_evaluator_with_retry( $evaluator, $state, $questions )` |
-| `is_transient_evaluator_error` | `private function is_transient_evaluator_error( $error )` |
 | `build_evaluation_state` | `private function build_evaluation_state( $query, $chunk_texts )` |
 | `retrieve_single_path_with_evaluation` | `private function retrieve_single_path_with_evaluation( $query, $search_query, $tool_selection, $options, $progress_callback )` |
 | `select_corrective_action` | `private function select_corrective_action( $search_query, $retrieval_outcome, $options )` |
+
+The transient-error classification and retry-once loop were extracted to the
+shared engine `Gregius_Data_Evaluator` (`is_transient_error()` /
+`evaluate_with_retry()`), reused by both this internal path and the public
+entry point `gregius_data_evaluate_batch()`.
 
 `evaluate_retrieval_sufficiency()` issues the evaluation prompt's configured
 primitive (Noul, Choice, or Score) and maps the answer into a verdict of
