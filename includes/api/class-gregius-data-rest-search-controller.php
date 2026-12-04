@@ -655,7 +655,20 @@ class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 				);
 			}
 
-			$config   = $connections[ $connection_name ];
+			$config = $connections[ $connection_name ];
+
+			// Inactive connections are a known, deliberate state — not a server error.
+			if ( empty( $config['is_active'] ) ) {
+				return new WP_REST_Response(
+					array(
+						'success' => false,
+						'reason'  => 'inactive',
+						'error'   => 'Connection is inactive',
+					),
+					200
+				);
+			}
+
 			$provider = isset( $config['type'] ) ? $config['type'] : 'postgresql';
 
 			// Handle legacy 'supabase' type name (backward compatibility).

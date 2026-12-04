@@ -17,6 +17,7 @@ import {
 	Flex,
 	FlexItem,
 	FlexBlock,
+	Notice,
 	SelectControl,
 	TextControl,
 	ToggleControl,

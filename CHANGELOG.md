@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-04
+
+### Fixed
+- Fixed AI-spaced string literals in the dashboard logs store (mangled `/gregius-data/v1/logs` URLs → 404) and un-ignored the logs store source.
+- Added the missing `Notice` import in `LogsPage.js` ("Notice is not defined").
+- Guarded `get_trigram_status()` on `! is_active` — inactive connections return `200 { reason: 'inactive' }` instead of a 500.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added
