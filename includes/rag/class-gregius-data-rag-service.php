@@ -1746,11 +1746,7 @@ class Gregius_Data_RAG_Service {
 				'single'
 			);
 
-			$result = array(
-				'answer'   => $response_text,
-				'sources'  => array(),
-				'metadata' => $metadata,
-			);
+			$result = $this->build_rag_response_result( $response_text, array(), array(), $metadata );
 
 			$result = apply_filters( 'gregius_data_rag_response', $result, $query );
 			$result = $this->append_manifest_metadata_to_result( $result, $options );
@@ -2096,12 +2092,7 @@ class Gregius_Data_RAG_Service {
 
 		$metadata = $this->ensure_policy_retrieval_contract( $metadata, 'single' );
 
-		$result = array(
-			'answer'   => $response_text,
-			'sources'  => $sources,
-			'chunks'   => $chunks,
-			'metadata' => $metadata,
-		);
+		$result = $this->build_rag_response_result( $response_text, $sources, $chunks, $metadata );
 
 		/**
 		 * Filter the RAG response before returning.
@@ -3388,6 +3379,32 @@ class Gregius_Data_RAG_Service {
 		return array(
 			'status' => $status,
 			'reason' => $reason,
+		);
+	}
+
+	/**
+	 * Build the canonical RAG response result carried by the
+	 * `gregius_data_rag_response` filter.
+	 *
+	 * Both emission sites (success and abstain) route through this builder so
+	 * the result shape — `{ answer, sources, chunks, metadata }` — is identical
+	 * on every path. The abstain path passes an empty `$chunks` array, so
+	 * `isset($result['chunks'])` is always true and key presence is no longer
+	 * an abstain discriminator (test `empty($result['chunks'])` instead).
+	 *
+	 * @since 1.2.0
+	 * @param string $answer   Response text (answer or abstain message).
+	 * @param array  $sources  Source metadata objects (empty on abstain).
+	 * @param array  $chunks   Finalized context chunks (empty on abstain).
+	 * @param array  $metadata Response metadata (incl. `citation_sources`).
+	 * @return array The RAG response result array.
+	 */
+	private function build_rag_response_result( $answer, $sources, $chunks, $metadata ) {
+		return array(
+			'answer'   => $answer,
+			'sources'  => $sources,
+			'chunks'   => $chunks,
+			'metadata' => $metadata,
 		);
 	}
 
@@ -6951,36 +6968,21 @@ class Gregius_Data_RAG_Service {
 	 * }
 	 */
 	protected function resolve_evaluator( $options ) {
-		$evaluator_model_id = isset( $options['evaluator_model'] ) ? trim( (string) $options['evaluator_model'] ) : '';
-		if ( '' === $evaluator_model_id ) {
+		$resolved = Gregius_Data_Evaluator::resolve( $options );
+		if ( null === $resolved ) {
 			return null;
 		}
 
-		$model_registry = new Gregius_Data_Model_Registry();
-		$model_data     = $model_registry->get_model( 'gregius-data', $evaluator_model_id );
-		if ( ! $model_data || is_wp_error( $model_data ) || empty( $model_data['provider'] ) ) {
-			return null;
-		}
-
-		$provider_id = $model_data['provider'];
-		$provider    = Gregius_Data_LLM_Registry::get_provider( $provider_id );
-		if ( is_wp_error( $provider ) || ! in_array( 'evaluator', $provider->get_capabilities(), true ) || ! method_exists( $provider, 'evaluate' ) ) {
-			return null;
-		}
-
-		$model_config      = is_array( $model_data['config'] ) ? $model_data['config'] : array();
-		$provider_model_id = $model_config['provider_model_id'] ?? $model_data['provider_model_id'] ?? 'jev-latest';
-		$api_key           = $model_config['api_key'] ?? $model_data['api_key'] ?? '';
 		$evaluation_prompt = $this->resolve_evaluation_prompt( $options );
 
-		return array(
-			'provider'     => $provider,
-			'model'        => $provider_model_id,
-			'api_key'      => $api_key,
-			'instructions' => $evaluation_prompt['instructions'],
-			'primitive'    => $evaluation_prompt['primitive'],
-			'criteria'     => $evaluation_prompt['criteria'],
-			'sufficiency'  => $evaluation_prompt['sufficiency'],
+		return array_merge(
+			$resolved,
+			array(
+				'instructions' => $evaluation_prompt['instructions'],
+				'primitive'    => $evaluation_prompt['primitive'],
+				'criteria'     => $evaluation_prompt['criteria'],
+				'sufficiency'  => $evaluation_prompt['sufficiency'],
+			)
 		);
 	}
 
@@ -7322,40 +7324,7 @@ class Gregius_Data_RAG_Service {
 	 * @return array|WP_Error
 	 */
 	private function call_evaluator_with_retry( $evaluator, $state, $questions ) {
-		$retries = (int) apply_filters( 'gregius_data_rag_evaluator_retry_attempts', 1, $this->connection_name );
-		$retries = max( 0, $retries );
-
-		$options = array(
-			'model'   => $evaluator['model'],
-			'api_key' => $evaluator['api_key'],
-		);
-
-		$result   = $evaluator['provider']->evaluate( $state, $questions, $options );
-		$attempts = 0;
-
-		while ( $attempts < $retries && is_wp_error( $result ) && $this->is_transient_evaluator_error( $result ) ) {
-			usleep( 300000 ); // 300ms backoff.
-			$result = $evaluator['provider']->evaluate( $state, $questions, $options );
-			++$attempts;
-		}
-
-		return $result;
-	}
-
-	/**
-	 * Determine whether an evaluator error is transient and worth retrying.
-	 *
-	 * @since 1.0.0
-	 * @param WP_Error $error Evaluator error.
-	 * @return bool True when the error is likely transient.
-	 */
-	private function is_transient_evaluator_error( $error ) {
-		if ( 'gregius_data_typesafe_rate_limited' === $error->get_error_code() ) {
-			return true;
-		}
-
-		// Transport errors from wp_safe_remote_post (timeouts, network) are transient.
-		return 0 === strpos( $error->get_error_code(), 'http_' );
+		return Gregius_Data_Evaluator::evaluate_with_retry( $evaluator, $state, $questions, $this->connection_name );
 	}
 
 	/**
