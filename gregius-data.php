@@ -3,7 +3,7 @@
  * Plugin Name:       Gregius Data
  * Plugin URI:        https://gregius.com/gregius-data
  * Description:       Multi-provider AI orchestration for WordPress. RAG pipelines, agentic workflows, and vector search.
- * Version:           1.2.1
+ * Version:           1.2.2
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Author:            Hector Jarquin, Gregius
@@ -56,7 +56,7 @@ if ( version_compare( $GLOBALS['wp_version'], '6.9', '<' ) ) {
 
 // Define plugin constants.
 // GREGIUS_DATA_VERSION must match the plugin header Version in gregius-data.php.
-define( 'GREGIUS_DATA_VERSION', '1.2.1' );
+define( 'GREGIUS_DATA_VERSION', '1.2.2' );
 // Schema version is decoupled from the plugin version: bump it only when
 // includes/sql/postgrest-schema.sql changes, and never above the plugin version.
 // Invariant: schema X.Y.Z requires plugin >= X.Y.Z.
@@ -103,6 +103,7 @@ $gregius_data_files = array(
 	GREGIUS_DATA_PLUGIN_DIR . 'includes/class-gregius-data-content-source.php', // Content source resolver (posts vs attachments).
 	GREGIUS_DATA_PLUGIN_DIR . 'includes/class-gregius-data-content-cleaner.php', // Content cleaner service.
 	GREGIUS_DATA_PLUGIN_DIR . 'includes/trait-gregius-data-format-json-output.php', // Shared JSON output formatter.
+	GREGIUS_DATA_PLUGIN_DIR . 'includes/trait-gregius-data-inactive-connection.php', // Shared inactive-connection response contract.
 	GREGIUS_DATA_PLUGIN_DIR . 'includes/class-gregius-data-evaluation-service.php', // Evaluation orchestration service.
 	GREGIUS_DATA_PLUGIN_DIR . 'includes/sync/class-gregius-data-sync-hooks.php', // Sync hooks.
 	GREGIUS_DATA_PLUGIN_DIR . 'includes/vectors/interface-gregius-data-vector-strategy.php', // Vector strategy interface.

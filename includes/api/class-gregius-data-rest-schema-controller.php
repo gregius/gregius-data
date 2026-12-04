@@ -17,6 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Gregius_Data_REST_Schema_Controller extends WP_REST_Controller {
 
+	use Gregius_Data_Inactive_Connection;
+
 	/**
 	 * The namespace of this controller's route.
 	 *
@@ -56,6 +58,16 @@ class Gregius_Data_REST_Schema_Controller extends WP_REST_Controller {
 			$this->settings_manager = new Gregius_Data_Settings_Manager();
 		}
 		return $this->settings_manager;
+	}
+
+	/**
+	 * Canonical inactive determination for a named connection.
+	 *
+	 * @param string $connection_name Connection name.
+	 * @return bool True when the connection is inactive.
+	 */
+	private function is_connection_inactive( $connection_name ) {
+		return $this->get_settings_manager()->is_connection_inactive( $connection_name );
 	}
 
 	/**
@@ -168,6 +180,11 @@ class Gregius_Data_REST_Schema_Controller extends WP_REST_Controller {
 			// Get connection name from request parameter.
 			$connection_name = $request->get_param( 'connection' ) ? $request->get_param( 'connection' ) : 'default';
 
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			// Get connection config.
 			$settings_manager = $this->get_settings_manager();
 			$connections      = $settings_manager->get_all_connections();
@@ -216,6 +233,11 @@ class Gregius_Data_REST_Schema_Controller extends WP_REST_Controller {
 			// Get connection name from request parameter.
 			$connection_name = $request->get_param( 'connection' ) ? $request->get_param( 'connection' ) : 'default';
 
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			// Get schema manager instance.
 			$schema_manager = new Gregius_Data_Schema_Manager();
 
@@ -261,6 +283,11 @@ class Gregius_Data_REST_Schema_Controller extends WP_REST_Controller {
 		try {
 			// Get connection name from request parameter.
 			$connection_name = $request->get_param( 'connection' ) ? $request->get_param( 'connection' ) : 'default';
+
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			// Get schema manager instance.
 			$schema_manager = new Gregius_Data_Schema_Manager();
@@ -308,6 +335,11 @@ class Gregius_Data_REST_Schema_Controller extends WP_REST_Controller {
 	public function verify_schema( $request ) {
 		try {
 			$connection_name = $request->get_param( 'connection' );
+
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			// Get connection config.
 			$settings_manager = $this->get_settings_manager();

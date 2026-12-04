@@ -19,6 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 
+	use Gregius_Data_Inactive_Connection;
+
 	/**
 	 * Settings manager instance
 	 *
@@ -348,6 +350,11 @@ class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 		}
 		$settings_scope = $this->get_search_settings_scope();
 
+		// Inactive connections are a deliberate, known state — not a server error.
+		if ( $this->settings->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
+
 		// Check if schema version exists in settings.
 		$schema_version = $this->settings->get_with_category( 'search', $settings_scope, 'schema_version', '' );
 
@@ -379,6 +386,11 @@ class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 				$connection_name = 'default';
 			}
 			$settings_scope = $this->get_search_settings_scope();
+
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $this->settings->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			// Get PDO connection.
 			$db         = $this->get_db();
@@ -493,6 +505,11 @@ class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 	 */
 	public function update_search_language( $request ) {
 		$connection_name = $request->get_param( 'connection' );
+
+		// Inactive connections are a deliberate, known state — not a server error.
+		if ( $this->settings->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			// Require the schema class.
@@ -658,15 +675,8 @@ class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 			$config = $connections[ $connection_name ];
 
 			// Inactive connections are a known, deliberate state — not a server error.
-			if ( empty( $config['is_active'] ) ) {
-				return new WP_REST_Response(
-					array(
-						'success' => false,
-						'reason'  => 'inactive',
-						'error'   => 'Connection is inactive',
-					),
-					200
-				);
+			if ( Gregius_Data_Settings_Manager::is_config_inactive( $config ) ) {
+				return $this->inactive_response();
 			}
 
 			$provider = isset( $config['type'] ) ? $config['type'] : 'postgresql';

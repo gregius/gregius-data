@@ -98,6 +98,26 @@ class Gregius_Data_Connection_Health {
 	}
 
 	/**
+	 * Record an inactive connection as a known state (never a failure or alert).
+	 *
+	 * @param string $connection_name Connection name.
+	 * @return void
+	 */
+	public function record_inactive( $connection_name ) {
+		$health_status = $this->get_health_status( $connection_name );
+
+		// Inactive is a deliberate state: report it, but leave failure counters
+		// untouched (no increment, no alert).
+		$health_status['status']     = 'inactive';
+		$health_status['last_check'] = time();
+
+		$option_key = self::HEALTH_STATUS_KEY_PREFIX . $connection_name;
+		update_option( $option_key, $health_status );
+
+		$this->logger->log( 'Connection health: inactive for connection: ' . $connection_name, 'info', 'connection', $connection_name );
+	}
+
+	/**
 	 * Record a failed connection
 	 *
 	 * @param string      $error_message   Error message from the failure.
@@ -204,6 +224,13 @@ class Gregius_Data_Connection_Health {
 		$connection_manager = $this->create_connection_manager();
 
 		foreach ( $connection_names as $name ) {
+			// An inactive connection is a deliberate state — reflect it, never
+			// test it, never record a failure, never fire an alert.
+			if ( $this->settings->is_connection_inactive( $name ) ) {
+				$this->record_inactive( $name );
+				continue;
+			}
+
 			$test_result = $connection_manager->test_connection( $name );
 
 			if ( $test_result['success'] ) {

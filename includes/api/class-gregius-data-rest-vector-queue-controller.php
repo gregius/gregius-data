@@ -23,6 +23,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - DELETE /gregius-data/v1/vectors - Clear all generated vectors
  */
 class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
+
+	use Gregius_Data_Inactive_Connection;
+
 	/**
 	 * Get the active WordPress table prefix.
 	 *
@@ -267,6 +270,20 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Canonical inactive determination for a named connection.
+	 *
+	 * @param string $connection_name Connection name.
+	 * @return bool True when the connection is inactive.
+	 */
+	private function is_connection_inactive( $connection_name ) {
+		static $settings_manager = null;
+		if ( null === $settings_manager ) {
+			$settings_manager = new Gregius_Data_Settings_Manager();
+		}
+		return $settings_manager->is_connection_inactive( $connection_name );
+	}
+
+	/**
 	 * Get vector queue - posts ready for vectorization
 	 *
 	 * Returns synced posts that either:
@@ -281,6 +298,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 		$connection_name = $request->get_param( 'connection_name' );
 		$model_key       = $request->get_param( 'model_key' );
 		$limit           = min( $request->get_param( 'limit' ), 25 ); // Cap at 25.
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			// Get database instance.
@@ -389,6 +410,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 		}
 		if ( empty( $batch_size ) ) {
 			$batch_size = 50;
+		}
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
 		}
 
 		try {
@@ -518,6 +543,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 		 */
 		$batch_size = apply_filters( 'gregius_data_embedding_batch_size', $batch_size, $model_key, $connection_name );
 
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
+
 		try {
 			// Use Vector Generator Orchestrator to route to appropriate strategy.
 			$generator = new Gregius_Data_Vector_Generator();
@@ -589,6 +618,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 	public function get_vector_status( $request ) {
 		$connection_name = $request->get_param( 'connection_name' );
 		$model_key       = $request->get_param( 'model_key' );
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			if ( ! empty( $model_key ) ) {
@@ -895,6 +928,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 		$connection_name = $request->get_param( 'connection_name' );
 		$model_key       = $request->get_param( 'model_key' );
 
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
+
 		try {
 			if ( ! empty( $model_key ) ) {
 				// New logic for specific model.
@@ -997,6 +1034,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 		 * @param string $connection_name The database connection name.
 		 */
 		$batch_size = apply_filters( 'gregius_data_vector_delete_batch_size', $batch_size, $model_key, $connection_name );
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			// Validate and get vector table name.
@@ -1221,6 +1262,10 @@ class Gregius_Data_REST_Vector_Queue_Controller extends WP_REST_Controller {
 			$page = 1;
 		}
 		$offset = ( $page - 1 ) * $per_page;
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			// Get database connection.
