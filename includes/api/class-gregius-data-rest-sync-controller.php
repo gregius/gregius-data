@@ -18,6 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 
+	use Gregius_Data_Inactive_Connection;
+
 	/**
 	 * The namespace of this controller's route.
 	 *
@@ -1079,6 +1081,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		$batch_size      = $request->get_param( 'batch_size' ) ?? 500;
 		$offset          = $request->get_param( 'offset' ) ?? 0;
 
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
+
 		try {
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->batch_sync_terms( $batch_size, $offset );
@@ -1126,6 +1132,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		$batch_size      = $request->get_param( 'batch_size' ) ?? 500;
 		$offset          = $request->get_param( 'offset' ) ?? 0;
 
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
+
 		try {
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->batch_sync_term_taxonomies( $batch_size, $offset );
@@ -1172,6 +1182,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		$connection_name = $request->get_param( 'connection_name' ) ?? 'default';
 		$batch_size      = $request->get_param( 'batch_size' ) ?? 500;
 		$offset          = $request->get_param( 'offset' ) ?? 0;
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			$service = new Gregius_Data_Sync_Service( $connection_name );
@@ -1223,6 +1237,16 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			);
 		}
 		return true;
+	}
+
+	/**
+	 * Canonical inactive determination for a named connection.
+	 *
+	 * @param string $connection_name Connection name.
+	 * @return bool True when the connection is inactive.
+	 */
+	private function is_connection_inactive( $connection_name ) {
+		return $this->get_settings_manager()->is_connection_inactive( $connection_name );
 	}
 
 	/**
@@ -1397,6 +1421,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		try {
 			$connection_name = $request->get_param( 'connection' );
 
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			$service     = new Gregius_Data_Sync_Service( $connection_name );
 			$sync_report = $service->sync_taxonomy_full();
 
@@ -1431,6 +1459,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 	public function get_taxonomy_sync_validation( $request ) {
 		try {
 			$connection_name = $request->get_param( 'connection' );
+
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$service            = new Gregius_Data_Sync_Service( $connection_name );
 			$validation_results = $service->validate_sync();
@@ -1495,6 +1527,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		try {
 			$connection_name = $request->get_param( 'connection' );
 
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$results = $service->sync_taxonomy_terms_only();
 
@@ -1526,6 +1562,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 	public function sync_taxonomy_taxonomies( $request ) {
 		try {
 			$connection_name = $request->get_param( 'connection' );
+
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$results = $service->sync_taxonomy_taxonomies_only();
@@ -1559,6 +1599,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		try {
 			$connection_name = $request->get_param( 'connection' );
 
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$results = $service->sync_taxonomy_relationships_only();
 
@@ -1591,6 +1635,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		$connection_name = $request->get_param( 'connection_name' ) ?? 'default';
 		$batch_size      = $request->get_param( 'batch_size' ) ?? 5000;
 		$offset          = $request->get_param( 'offset' ) ?? 0;
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			$service = new Gregius_Data_Sync_Service( $connection_name );
@@ -1639,6 +1687,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 		$connection_name = $request->get_param( 'connection_name' ) ?? 'default';
 		$batch_size      = $request->get_param( 'batch_size' ) ?? 100;
 		$offset          = $request->get_param( 'offset' ) ?? 0;
+
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 
 		try {
 			$service = new Gregius_Data_Sync_Service( $connection_name );
@@ -1693,6 +1745,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$connection_name = $request->get_param( 'connection' );
 			$batch_size      = $request->get_param( 'batch_size' );
 
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$results = $service->sync_postmeta_bulk( $batch_size );
 
@@ -1737,6 +1793,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$connection_name = $request->get_param( 'connection' );
 			$batch_size      = $request->get_param( 'batch_size' ) ?? 100;
 			$offset          = $request->get_param( 'offset' ) ?? 0;
+
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->clean_post_type( $post_type, $batch_size, $offset );
@@ -1796,6 +1856,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$batch_size      = $request->get_param( 'batch_size' ) ?? 100;
 			$offset          = $request->get_param( 'offset' ) ?? 0;
 			$preview         = $request->get_param( 'preview' ) ?? false;
+
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$this->logger->log(
 				sprintf( 'Parameters - Type: %s, Connection: %s, Batch: %d, Offset: %d, Preview: %s', $post_type, $connection_name, $batch_size, $offset, $preview ? 'yes' : 'no' ),
@@ -1867,6 +1931,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$batch_size      = $request->get_param( 'batch_size' ) ? intval( $request->get_param( 'batch_size' ) ) : 2000;
 			$offset          = $request->get_param( 'offset' ) ?? 0;
 
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->delete_orphans( 'postmeta', $batch_size, $offset );
 
@@ -1904,6 +1972,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$connection_name = $request->get_param( 'connection' );
 			$batch_size      = $request->get_param( 'batch_size' ) ? intval( $request->get_param( 'batch_size' ) ) : 500;
 			$offset          = $request->get_param( 'offset' ) ?? 0;
+
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->delete_orphans( 'term', $batch_size, $offset );
@@ -1943,6 +2015,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$batch_size      = $request->get_param( 'batch_size' ) ? intval( $request->get_param( 'batch_size' ) ) : 500;
 			$offset          = $request->get_param( 'offset' ) ?? 0;
 
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
+
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->delete_orphans( 'term_taxonomy', $batch_size, $offset );
 
@@ -1978,6 +2054,10 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 			$connection_name = $request->get_param( 'connection' );
 			$batch_size      = $request->get_param( 'batch_size' ) ? intval( $request->get_param( 'batch_size' ) ) : 500;
 			$offset          = $request->get_param( 'offset' ) ?? 0;
+
+			if ( $this->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$service = new Gregius_Data_Sync_Service( $connection_name );
 			$result  = $service->delete_orphans( 'term_relationship', $batch_size, $offset );
@@ -2074,6 +2154,11 @@ class Gregius_Data_REST_Sync_Controller extends WP_REST_Controller {
 					),
 					500
 				);
+			}
+
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $settings_manager->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
 			}
 
 			$provider_type = isset( $connection['type'] ) ? $connection['type'] : 'postgresql';

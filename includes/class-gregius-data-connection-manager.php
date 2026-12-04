@@ -232,6 +232,13 @@ class Gregius_Data_Connection_Manager {
 			'response_time' => 0,
 		);
 
+		// An inactive connection is a deliberate, known state — not a failure.
+		if ( $this->settings_manager->is_connection_inactive( $connection_name ) ) {
+			$health['status']  = 'inactive';
+			$health['message'] = 'Connection is inactive';
+			return $health;
+		}
+
 		$start_time = microtime( true );
 
 		// Test the connection.

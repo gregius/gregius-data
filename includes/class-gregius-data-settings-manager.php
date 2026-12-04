@@ -671,6 +671,76 @@ class Gregius_Data_Settings_Manager {
 	}
 
 	/**
+	 * Resolve a connection's is_active flag to a canonical boolean.
+	 *
+	 * Handles every stored serialization of the flag across call sites:
+	 * true/false, 1/0, '1'/'0', 'b:1;'/'b:0;', and the empty string.
+	 *
+	 * @since 1.2.2
+	 *
+	 * @param mixed $value The is_active value read from a connection config.
+	 * @return bool True when the flag means "active".
+	 */
+	public static function resolve_is_active( $value ) {
+		if ( is_bool( $value ) ) {
+			return $value;
+		}
+
+		if ( is_int( $value ) || is_float( $value ) ) {
+			return 0 !== $value;
+		}
+
+		if ( is_string( $value ) ) {
+			$value = trim( $value );
+			if ( '' === $value ) {
+				return false;
+			}
+			if ( preg_match( '/^b:(0|1);$/', $value, $matches ) ) {
+				return '1' === $matches[1];
+			}
+			return '0' !== $value && 'false' !== strtolower( $value );
+		}
+
+		// Any other type (null, array, object) is not a valid active flag.
+		return false;
+	}
+
+	/**
+	 * Canonical inactive determination for a connection config.
+	 *
+	 * An absent is_active key is a legacy connection that predates the flag and
+	 * is treated as active (backward-compatible default).
+	 *
+	 * @since 1.2.2
+	 *
+	 * @param array $config Connection configuration.
+	 * @return bool True when the connection is inactive.
+	 */
+	public static function is_config_inactive( $config ) {
+		if ( ! is_array( $config ) || ! array_key_exists( 'is_active', $config ) ) {
+			return false;
+		}
+
+		return ! self::resolve_is_active( $config['is_active'] );
+	}
+
+	/**
+	 * Canonical inactive determination for a named connection.
+	 *
+	 * Reads the connection config directly (not Gregius_Data_DB::get_connection()),
+	 * so an inactive connection is distinguished from an unreachable, missing, or
+	 * no-PDO connection.
+	 *
+	 * @since 1.2.2
+	 *
+	 * @param string $connection_name Connection name.
+	 * @return bool True when the connection is inactive.
+	 */
+	public function is_connection_inactive( $connection_name ) {
+		return self::is_config_inactive( $this->get_connection( $connection_name ) );
+	}
+
+	/**
 	 * Get all PostgreSQL connections
 	 *
 	 * @return array Array of all connections indexed by connection name.
@@ -807,7 +877,7 @@ class Gregius_Data_Settings_Manager {
 		$active_connections = array();
 
 		foreach ( $all_connections as $name => $config ) {
-			if ( isset( $config['is_active'] ) && $config['is_active'] ) {
+			if ( ! self::is_config_inactive( $config ) ) {
 				$active_connections[ $name ] = $config;
 			}
 		}

@@ -22,6 +22,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Gregius_Data_REST_RAG_Controller extends WP_REST_Controller {
 
+	use Gregius_Data_Inactive_Connection;
+
 	/**
 	 * Rate limit transient key prefix.
 	 *
@@ -159,6 +161,20 @@ class Gregius_Data_REST_RAG_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Canonical inactive determination for a named connection.
+	 *
+	 * @param string $connection_name Connection name.
+	 * @return bool True when the connection is inactive.
+	 */
+	private function is_connection_inactive( $connection_name ) {
+		static $settings_manager = null;
+		if ( null === $settings_manager ) {
+			$settings_manager = new Gregius_Data_Settings_Manager();
+		}
+		return $settings_manager->is_connection_inactive( $connection_name );
+	}
+
+	/**
 	 * Generate answer using RAG.
 	 *
 	 * @since 1.0.0
@@ -223,6 +239,9 @@ class Gregius_Data_REST_RAG_Controller extends WP_REST_Controller {
 		}
 
 		// Create RAG service instance.
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
 		$rag = new Gregius_Data_RAG_Service( $connection_name, $embedding_model_key );
 
 		// Get optional parameters.
@@ -636,6 +655,9 @@ class Gregius_Data_REST_RAG_Controller extends WP_REST_Controller {
 		$embedding_model_key = $request->get_param( 'embedding_model_key' );
 		if ( null === $embedding_model_key || '' === $embedding_model_key ) {
 			$embedding_model_key = 'hashingtf-murmur3-1024';
+		}
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
 		}
 		$rag = new Gregius_Data_RAG_Service( $connection_name, $embedding_model_key );
 

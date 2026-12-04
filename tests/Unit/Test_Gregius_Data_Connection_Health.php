@@ -69,7 +69,8 @@ class Test_Gregius_Data_Connection_Health extends PHPUnit\Framework\TestCase {
 		};
 
 		$settings = Mockery::mock( 'Gregius_Data_Settings_Manager' );
-		$ref      = new ReflectionProperty( Gregius_Data_Connection_Health::class, 'settings' );
+		$settings->shouldReceive( 'is_connection_inactive' )->andReturn( false )->byDefault();
+		$ref = new ReflectionProperty( Gregius_Data_Connection_Health::class, 'settings' );
 		$ref->setAccessible( true );
 		$ref->setValue( $health, $settings );
 
@@ -157,5 +158,23 @@ class Test_Gregius_Data_Connection_Health extends PHPUnit\Framework\TestCase {
 
 		// record_failure() with no active connections falls back to 'default'.
 		$this->assertArrayHasKey( 'gregius_data_connection_health_status_default', $written );
+	}
+
+	public function test_perform_health_check_skips_inactive_connection() {
+		list( $health, $settings ) = $this->make_health( array() );
+
+		$settings->shouldReceive( 'is_connection_inactive' )->with( 'conn_a' )->andReturn( true );
+
+		$written = array();
+		$this->stub_options( $written );
+
+		$health->perform_health_check( 'conn_a' );
+
+		// The inactive connection is recorded as a known "inactive" state...
+		$this->assertArrayHasKey( 'gregius_data_connection_health_status_conn_a', $written );
+		$this->assertSame( 'inactive', $written['gregius_data_connection_health_status_conn_a']['status'] );
+
+		// ...never a failure, so no alert email is triggered.
+		$this->assertArrayNotHasKey( 'gregius_data_last_health_email_conn_a', $written );
 	}
 }

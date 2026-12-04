@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-04
+
+### Fixed
+- Inactive connections now return a canonical graceful response (`200 { success: false, reason: 'inactive', error: 'Connection is inactive' }`) across every connection-using REST endpoint — search schema/language/trigram-status, sync validation, vector queue and generation, sync delete, and RAG — instead of surfacing as an HTTP 500 "server error".
+- A single canonical `is_active` interpretation (handling `false`/`0`/`'0'`/`'b:0;'`/`''` as inactive, `true`/`1`/`'1'`/`'b:1;'` as active, and an absent key as active) replaces per-endpoint parsing across the search, sync, and vector controllers.
+- Connection health monitoring reports an inactive connection as a known "inactive" state and no longer records it as a failure or fires an alert for it.
+
 ## [1.2.1] - 2026-12-04
 
 ### Fixed

@@ -20,6 +20,8 @@ if ( ! defined( 'WPINC' ) ) {
  */
 class Gregius_Data_REST_Sync_Validator_Controller extends WP_REST_Controller {
 
+	use Gregius_Data_Inactive_Connection;
+
 	/**
 	 * Sync validator instance
 	 *
@@ -134,9 +136,16 @@ class Gregius_Data_REST_Sync_Validator_Controller extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error Response object on success, or WP_Error object on failure.
 	 */
 	public function run_manual_validation( $request ) {
+		$connection_name = $request->get_param( 'connection' );
+
+		// Inactive connections are a deliberate, known state — not a server error.
+		$settings_manager = new Gregius_Data_Settings_Manager();
+		if ( $settings_manager->is_connection_inactive( $connection_name ) ) {
+			return $this->inactive_response();
+		}
+
 		try {
-			$connection_name = $request->get_param( 'connection' );
-			$results         = $this->validator->run_validation( $connection_name );
+			$results = $this->validator->run_validation( $connection_name );
 
 			return new WP_REST_Response(
 				array(
@@ -200,6 +209,11 @@ class Gregius_Data_REST_Sync_Validator_Controller extends WP_REST_Controller {
 			// Initialize settings and metadata manager.
 			$settings_manager   = new Gregius_Data_Settings_Manager();
 			$connection_manager = new Gregius_Data_Connection_Manager();
+
+			// Inactive connections are a deliberate, known state — not a server error.
+			if ( $settings_manager->is_connection_inactive( $connection_name ) ) {
+				return $this->inactive_response();
+			}
 
 			$start_time = microtime( true );
 
