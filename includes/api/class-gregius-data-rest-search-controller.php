@@ -655,7 +655,7 @@ class Gregius_Data_REST_Search_Controller extends WP_REST_Controller {
 				);
 			}
 
-			$config   = $connections[ $connection_name ];
+			$config = $connections[ $connection_name ];
 
 			// Inactive connections are a known, deliberate state — not a server error.
 			if ( empty( $config['is_active'] ) ) {
