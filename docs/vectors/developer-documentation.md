@@ -149,6 +149,16 @@ Connection-model associations:
 Permissions:
 - All routes above require admin authorization (`manage_options`) via controller permission callbacks.
 
+Inactive connections (since 1.2.2):
+- The connection-reaching vector-queue callbacks (`GET /vector-queue`,
+  `POST /vector-queue/generate/{id}`, `POST /vectors/batch-generate`,
+  `POST /vectors/batch-delete`, `GET /vectors/status`, `DELETE /vectors`, and
+  `GET /vectors/posts`) guard for an inactive connection before
+  opening one and return the canonical graceful response — HTTP `200`
+  `{ "success": false, "reason": "inactive", "error": "Connection is inactive" }` —
+  instead of a server error. See
+  [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
+
 ## 5. Runtime Settings and Model Contracts
 
 Primary model and association sources:

@@ -181,6 +181,17 @@ When Action Scheduler is available:
 Fallback when Action Scheduler is unavailable:
 - corresponding `wp_clear_scheduled_hook()` calls for the same hook names.
 
+### Connection health — inactive state (since 1.2.2)
+
+The `gregius_data_check_connection_health` monitor treats an inactive connection
+as a deliberate, known state, not a failure: `Gregius_Data_Connection_Health`
+records the status as `inactive` and leaves the failure counters untouched — no
+failure increment, no alert email. `Gregius_Data_Connection_Manager::get_connection_health()`
+likewise reports an inactive connection as `{ "status": "inactive", "message":
+"Connection is inactive" }` without attempting a connection test. See the
+canonical determination in
+[../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
+
 ---
 
 ## 5. Uninstall Cleanup Sequence

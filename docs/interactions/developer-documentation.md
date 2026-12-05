@@ -442,6 +442,10 @@ Check:
 2. UUID is valid (`wp_is_uuid()` must pass).
 3. No lock timeout occurred during append/create path.
 4. `search.metadata_filter` is present in metadata when troubleshooting scoped retrieval behavior.
+5. The connection is not inactive — an inactive connection short-circuits the RAG
+   chat/action endpoints (HTTP `200` `{ "success": false, "reason": "inactive" }`)
+   before an interaction is recorded. See
+   [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
 
 ### Non-admin cannot access interaction record
 

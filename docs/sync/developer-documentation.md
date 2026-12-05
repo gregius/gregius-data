@@ -304,6 +304,16 @@ List configuration response shape:
 
 Fast validation returns per-entity and per-post-type `wordpress_count`, `postgresql_count`, `drift`, `drift_percentage`, and `status`, plus an `overall_status` of `healthy`, `warning`, or `critical`.
 
+### Inactive connections (since 1.2.2)
+
+Connection-reaching sync and sync-validation callbacks guard for an inactive
+connection before opening one and return the canonical graceful response — HTTP
+`200` `{ "success": false, "reason": "inactive", "error": "Connection is
+inactive" }` — instead of a server error. This applies to the sync write/delete
+endpoints, `GET /sync/taxonomy/validation`, and the sync-validation endpoints
+(`POST /sync/validation/run`, `GET /sync/validation/fast`).
+See the canonical determination in [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
+
 ---
 
 ## 3. Data Contracts

@@ -209,6 +209,12 @@ Behavior:
 
 Relevant filters: `gregius_data_rag_evaluator_threshold` (float, default 0.5), `gregius_data_rag_evaluator_max_reformulations` (int, default 1), `gregius_data_rag_evaluator_retry_attempts` (int, default 1).
 
+The evaluator model resolution and retry-once loop are shared with the
+connection-free engine `Gregius_Data_Evaluator`
+([../../includes/ai/class-gregius-data-evaluator.php](../../includes/ai/class-gregius-data-evaluator.php)),
+which also backs the public `gregius_data_evaluate_batch()` entry point (see
+[docs/rag-evaluation](../rag-evaluation/developer-documentation.md)).
+
 **Disambiguation:**
 
 - **Runtime evaluator model** (site owner, block selector, fires automatically on the single search path) is distinct from the **`gregius-data evaluation` CLI** (developer QA / ragas artifact generation — see `docs/rag-evaluation`).
@@ -265,6 +271,13 @@ Constants: `SCHEMA_VERSION = '1.0.0'`, `MIN_VERSION = '1.0.0'`.
 `normalize()` returns a fully-normalized manifest array with safe defaults for `manifest_version`, `state`, `entity`, and `search_capabilities`; it never throws. See [manifest-contract.md](manifest-contract.md).
 
 ## 5. REST API Entry Points
+
+Inactive connections (since 1.2.2):
+- `POST /rag/chat` and `POST /rag/action` guard for an inactive connection before
+  opening one and return the canonical graceful response — HTTP `200`
+  `{ "success": false, "reason": "inactive", "error": "Connection is inactive" }` —
+  instead of a server error. See
+  [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
 
 ### 5.1 `POST /wp-json/gregius-data/v1/rag/chat`
 
