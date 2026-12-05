@@ -68,6 +68,33 @@ Core responsibilities:
 - Provide provider instances used by schema status checks.
 - Persist metadata updates on successful verification.
 
+#### Active/inactive connection determination (canonical, since 1.2.2)
+
+An inactive connection is a deliberate, known state — not a server error. The
+settings manager owns the single canonical interpretation of the `is_active`
+flag, and every connection-reaching REST endpoint guards it before opening a
+connection.
+
+Source: [../../includes/class-gregius-data-settings-manager.php](../../includes/class-gregius-data-settings-manager.php)
+
+| Method | Signature | Semantics |
+|---|---|---|
+| `resolve_is_active` | `public static function resolve_is_active( $value )` | Resolve a stored `is_active` flag to a canonical boolean. Handles `true`/`false`, `1`/`0`, `'1'`/`'0'`, `'b:1;'`/`'b:0;'`, and the empty string (`''` → inactive). Any other type (null, array, object) → inactive. |
+| `is_config_inactive` | `public static function is_config_inactive( $config )` | `true` when a connection config is inactive. An **absent** `is_active` key is a legacy connection (predates the flag) and resolves to **active** — backward-compatible default. |
+| `is_connection_inactive` | `public function is_connection_inactive( $connection_name )` | Reads the connection config directly (not `Gregius_Data_DB::get_connection()`), so an inactive connection is distinguished from an unreachable, missing, or no-PDO connection. |
+| `get_active_connections` | `public function get_active_connections()` | Returns only connections that are not inactive (filters `get_all_connections()` via `is_config_inactive()`). |
+
+Shared trait `Gregius_Data_Inactive_Connection`
+([../../includes/trait-gregius-data-inactive-connection.php](../../includes/trait-gregius-data-inactive-connection.php))
+provides `inactive_response()`, the canonical graceful response for an inactive
+connection:
+
+```json
+{ "success": false, "reason": "inactive", "error": "Connection is inactive" }
+```
+
+The response is HTTP `200` (never `500`) and no database connection is opened.
+
 ### 3.4 Provider Interfaces and Implementations
 
 Sources:
@@ -230,6 +257,13 @@ Common request argument:
 
 Permissions:
 - All routes require admin authorization (`manage_options`).
+
+Inactive connections:
+- `/schema/status`, `/schema/create`, `/schema/upgrade`, and `/schema/verify`
+  guard for an inactive connection before opening one and return the canonical
+  graceful response — HTTP `200` `{ "success": false, "reason": "inactive",
+  "error": "Connection is inactive" }` — instead of a server error. See
+  [§3.3](#33-connection-and-settings-services).
 
 ## 5. Provider-Specific Lifecycle Behavior
 
