@@ -236,6 +236,7 @@ Lifecycle behavior:
 - A cached provider is reconnected when `is_connected()` reports false.
 - Cleanup (disconnect + cache clear) is registered on the `shutdown` hook in the constructor.
 - Connection health is cached for 5 minutes; `get_all_connection_health()` iterates every configured connection.
+- An inactive connection is a known state, not a failure: `get_connection_health()` and `get_all_connection_health()` report it as `{ "status": "inactive", "message": "Connection is inactive" }` without opening a connection. See the canonical `is_active` determination in [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
 
 Traceability:
 - PA-FR-24 to PA-FR-25
@@ -324,11 +325,12 @@ Public methods:
 
 Source: [includes/class-gregius-data-connection-health.php](../../includes/class-gregius-data-connection-health.php)
 
-`Gregius_Data_Connection_Health` tracks per-connection health status and sends email alerts after 3 consecutive failures (recovery email on restore).
+`Gregius_Data_Connection_Health` tracks per-connection health status and sends email alerts after 3 consecutive failures (recovery email on restore). An inactive connection is a deliberate, known state — it is reported as `inactive` and is never counted as a failure or alerted.
 
 Public methods:
 - `record_success( $connection_name = null )`
 - `record_failure( $error_message, $connection_name = null )`
+- `record_inactive( $connection_name )`
 - `get_health_status( $connection_name = null )`
 - `perform_health_check( $connection_name = null )`
 - `reset_health_status( $connection_name = null )`
