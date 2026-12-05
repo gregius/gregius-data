@@ -445,6 +445,7 @@ Invalid/incomplete configuration and evaluator failures fail open (verdict
 
 | Filter | Default | Purpose |
 |---|---|---|
+| `gregius_data_evaluator_result` | `null` | Override or post-process the public `gregius_data_evaluate_batch()` result. Return a non-null value to short-circuit the default producer; return `null` (the seed) to defer to it. |
 | `gregius_data_rag_evaluator_threshold` | `0.5` | Noul probability above which retrieval is graded `correct` (Noul primitive only; Choice and Score use the prompt's sufficiency designation). |
 | `gregius_data_rag_evaluator_max_reformulations` | `1` | Maximum corrective query rewrites per request. |
 | `gregius_data_rag_evaluator_retry_attempts` | `1` | Retry count for transient evaluator failures. |
@@ -456,3 +457,33 @@ Invalid/incomplete configuration and evaluator failures fail open (verdict
 `Gregius_Data_Model_Catalog::evaluator_models( string $provider ): array`.
 The TypeSafe catalog ships two evaluator model IDs: `jev-1.13.0` (default,
 pinned) and `jev-latest` (current-stable alias).
+
+### 12.8 Public evaluator engine and entry point (since 1.2.0)
+
+The connection-free evaluator engine and its public entry point expose batched
+evaluation without owning the TypeSafe client. The engine holds the generic
+subset (model/provider/api-key resolution + retry-once provider call); the
+opinionated consumer layer (question building, answer interpretation, verdict
+mapping) remains in the RAG service.
+
+`includes/ai/class-gregius-data-evaluator.php` — class `Gregius_Data_Evaluator`:
+
+| Symbol | Signature | Returns |
+|---|---|---|
+| `GENERIC_CONNECTION_NAME` | `const` = `'gregius-data'` | Fixed connection context passed to the retry filter from the connection-free entry point. |
+| `resolve` | `public static function resolve( array $options )` | `{ provider, model, api_key }`, or `null` when no evaluator model is configured/resolvable or the provider lacks the `evaluator` capability / `evaluate()` method. |
+| `evaluate_with_retry` | `public static function evaluate_with_retry( array $evaluator, string $state, array $questions, string $connection_name = '' )` | Calls `provider->evaluate()` and retries transient errors up to `gregius_data_rag_evaluator_retry_attempts` (default `1`, 300ms backoff). |
+| `is_transient_error` | `public static function is_transient_error( $error )` | `true` for `gregius_data_typesafe_rate_limited` or `http_*` transport errors. |
+
+`includes/ai/functions-gregius-data-evaluator.php` — public entry point:
+
+| Symbol | Signature | Returns |
+|---|---|---|
+| `gregius_data_evaluate_batch` | `gregius_data_evaluate_batch( string $state, array $questions, array $options ): array|WP_Error` | `{ answers, model, usage }`, where `answers` is a map of `question-id => primitive answer`. Fails open (`WP_Error`) — never throws. |
+| `gregius_data_evaluator_result` | filter, arity 4 | `apply_filters( 'gregius_data_evaluator_result', null, $state, $questions, $options )`. A non-null return short-circuits the default producer. |
+
+`gregius_data_evaluate_batch()` resolves the evaluator via `Gregius_Data_Evaluator::resolve()`,
+applies a per-call `api_key` override (caller key outranks the model-config key),
+and returns `WP_Error` (`gregius_data_evaluator_not_resolvable` /
+`gregius_data_evaluator_invalid_response`) on an unresolvable evaluator or a
+malformed payload.
