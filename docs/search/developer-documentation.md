@@ -207,6 +207,14 @@ Trigram status:
 
 All search management routes use admin-style permission checks in controller callbacks.
 
+Inactive connections (since 1.2.2):
+- Connection-reaching callbacks (`GET /status`, `POST /schema/create`,
+  `POST /update-language`, and `GET /trigram-status`) guard for an inactive
+  connection before opening one and return the canonical graceful response —
+  HTTP `200` `{ "success": false, "reason": "inactive", "error": "Connection is
+  inactive" }` — instead of a server error. See
+  [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
+
 ## 6. Runtime Settings and Controls
 
 Global search settings source:
