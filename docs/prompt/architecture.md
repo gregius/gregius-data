@@ -62,7 +62,7 @@ Element responsibilities:
 | Element | Responsibility |
 |---|---|
 | Prompt CPT + Taxonomy Registrar | Registers `gregius_prompt` post type, metadata schema, and `gregius_prompt_type` non-hierarchical taxonomy with 'system', 'security', and 'evaluation' terms. |
-| Prompt Resolver | Resolves effective prompt from an explicit prompt ID, with validity rules, token expansion, hash maintenance, and type-scoping (e.g., resolve('system') or resolve('security')). |
+| Prompt Resolver | Resolves effective prompt from an explicit prompt ID, with validity rules, token expansion, hash maintenance, and type-scoping (e.g., resolve_prompt($prompt_id, 'system') or resolve_prompt($prompt_id, 'security')). |
 | Prompt REST Controller | Exposes prompt CRUD routes with capability checks and prompt_type parameter handling. |
 | Security Gatekeeper Check | Pre-retrieval LLM-based query classifier; resolves 'security' prompt, invokes LLM with security prompt as system message, parses classify response (safe/unsafe), blocks unsafe queries. |
 | Lifecycle Seed/Migration | Seeds System Default (system), Security Default (security), and Evaluation Default (evaluation) factory prompts idempotently; migrates legacy prompts to 'system' type; migrates baked date/time text to placeholders. |
@@ -216,8 +216,8 @@ Risks:
 | AV-01 Context Interfaces | PROMPT-FR-06, PROMPT-FR-10, PROMPT-FR-11, PROMPT-FR-14, PROMPT-FR-15 |
 | AV-02 Component Responsibilities | PROMPT-FR-01 to PROMPT-FR-15, PROMPT-DR-01 to PROMPT-DR-09 |
 | AV-03 Resolution + Lifecycle Flows | PROMPT-FR-03, PROMPT-FR-04, PROMPT-FR-05, PROMPT-FR-06, PROMPT-FR-09, PROMPT-FR-10, PROMPT-FR-11, PROMPT-FR-12, PROMPT-FR-13, PROMPT-FR-14, PROMPT-FR-15 |
-| AD-01 | PROMPT-FR-03, PROMPT-FR-04, PROMPT-DR-03 |
-| AD-02 | PROMPT-FR-03, PROMPT-QR-01 |
+| AD-01 | PROMPT-FR-03, PROMPT-FR-04, PROMPT-FR-05, PROMPT-DR-03 |
+| AD-02 | PROMPT-FR-03, PROMPT-DR-05, PROMPT-QR-01 |
 | AD-03 | PROMPT-FR-06, PROMPT-QR-04 |
 | AD-04 | PROMPT-FR-09, PROMPT-FR-10, PROMPT-FR-11, PROMPT-OR-04 |
 | AD-05 | PROMPT-FR-12, PROMPT-FR-13, PROMPT-DR-07 |
