@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-06
+
+### Changed
+- Prompts become peers of models: the site-wide "active" prompt gate is removed and prompts are bound per block. The `rag-assistant` block now pre-fills `promptId`/`securityPromptId`/`evaluationPromptId` from the factory prompts, and the block pickers list only published prompts.
+
+### Removed
+- The site-wide "active" prompt pointer (`_gregius_prompt_selected`), the dead `_gregius_prompt_version` ordinal, the admin-only `POST /gregius-data/v1/prompts/{id}/activate` route, and the `selected`/`version` REST payload fields.
+- The dashboard "Select Prompt" kebab action, the "Activity:" cell, the "Version" badge, and the "Origin: System Default" badge.
+- The `resolve_prompt()` selected/factory fallback chain — resolution is now explicit-only. Its returned `metadata.version` key is removed and `metadata.source` is always `explicit`.
+
+### Added
+- A single once-guarded, idempotent 2.0.0 migration that deletes the retired prompt meta (preserving `_gregius_prompt_is_factory`) and backfills existing `rag-assistant` blocks' unset prompt slots from the factory prompts.
+
 ## [1.2.2] - 2026-12-04
 
 ### Fixed

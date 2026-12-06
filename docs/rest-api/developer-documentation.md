@@ -252,7 +252,9 @@ Key routes:
 - `POST /prompts`
 - `PUT/PATCH /prompts/{id}`
 - `DELETE /prompts/{id}`
-- `POST /prompts/{id}/activate`
+
+Contract notes:
+- The `POST /prompts/{id}/activate` route and the `selected`/`version` response fields were removed in 2.0.0 (no site-wide "active" prompt pointer).
 
 ### 4.14 Logs Controller
 

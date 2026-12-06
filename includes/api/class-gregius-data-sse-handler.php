@@ -242,6 +242,8 @@ class Gregius_Data_SSE_Handler {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below.
 		$security_prompt_id = isset( $_POST['security_prompt_id'] ) ? absint( wp_unslash( $_POST['security_prompt_id'] ) ) : 0;
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below.
+		$prompt_id = isset( $_POST['prompt_id'] ) ? absint( wp_unslash( $_POST['prompt_id'] ) ) : 0;
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below.
 		$source_turn_index = isset( $_POST['source_turn_index'] ) ? absint( wp_unslash( $_POST['source_turn_index'] ) ) : 0;
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized below.
 		$conversation_id = isset( $_POST['conversation_id'] ) ? sanitize_text_field( wp_unslash( $_POST['conversation_id'] ) ) : '';
@@ -328,6 +330,7 @@ class Gregius_Data_SSE_Handler {
 			'manifest'             => $manifest,
 			'forced_tool'          => $forced_tool,
 			'security_prompt_id'   => $security_prompt_id,
+			'prompt_id'            => $prompt_id,
 			'source_turn_index'    => $source_turn_index,
 			'conversation_id'      => $conversation_id,
 			'source'               => $source_payload,

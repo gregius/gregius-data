@@ -104,7 +104,7 @@ class Gregius_Data_Abilities_Manager {
 						),
 						'evaluation_prompt_id' => array(
 							'type'        => 'integer',
-							'description' => __( 'Optional. gregius_prompt post ID for the evaluation criteria. Uses the active evaluation prompt when 0.', 'gregius-data' ),
+							'description' => __( 'Optional. gregius_prompt post ID for the evaluation criteria. Uses the default evaluation instruction when 0.', 'gregius-data' ),
 							'default'     => 0,
 						),
 						'answer_model'         => array(
@@ -380,6 +380,7 @@ class Gregius_Data_Abilities_Manager {
 		$rerank_model         = isset( $args['rerank_model'] ) ? $args['rerank_model'] : '';
 		$evaluator_model      = isset( $args['evaluator_model'] ) ? sanitize_text_field( (string) $args['evaluator_model'] ) : '';
 		$evaluation_prompt_id = isset( $args['evaluation_prompt_id'] ) ? absint( $args['evaluation_prompt_id'] ) : 0;
+		$security_prompt_id   = isset( $args['security_prompt_id'] ) ? absint( $args['security_prompt_id'] ) : 0;
 		$answer_model         = isset( $args['answer_model'] ) ? $args['answer_model'] : '';
 		$prompt_id            = isset( $args['prompt_id'] ) ? absint( $args['prompt_id'] ) : 0;
 		$prompt               = isset( $args['prompt'] ) ? sanitize_text_field( (string) $args['prompt'] ) : '';
@@ -416,6 +417,13 @@ class Gregius_Data_Abilities_Manager {
 			$prompt_id = (int) $resolved_prompt_id;
 		}
 
+		if ( $prompt_id <= 0 ) {
+			return new WP_Error(
+				'prompt_required',
+				__( 'A system prompt is required. Provide prompt_id (or prompt).', 'gregius-data' )
+			);
+		}
+
 		// Instantiate RAG service.
 		if ( ! class_exists( 'Gregius_Data_RAG_Service' ) ) {
 			require_once plugin_dir_path( __DIR__ ) . 'rag/class-gregius-data-rag-service.php';
@@ -427,6 +435,7 @@ class Gregius_Data_Abilities_Manager {
 			'rerank_model_id'      => $rerank_model,
 			'evaluator_model'      => $evaluator_model,
 			'evaluation_prompt_id' => $evaluation_prompt_id,
+			'security_prompt_id'   => $security_prompt_id,
 			'prompt_id'            => $prompt_id,
 			'conversation_id'      => $conversation_id,
 			'source'               => $source,

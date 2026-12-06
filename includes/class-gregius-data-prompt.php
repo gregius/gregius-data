@@ -167,11 +167,6 @@ class Gregius_Data_Prompt {
 	 */
 	public function register_meta_fields() {
 		$meta_fields = array(
-			'_gregius_prompt_version'                => array(
-				'type'              => 'integer',
-				'description'       => __( 'Prompt version number.', 'gregius-data' ),
-				'sanitize_callback' => 'absint',
-			),
 			'_gregius_prompt_status'                 => array(
 				'type'              => 'string',
 				'description'       => __( 'Prompt lifecycle status.', 'gregius-data' ),
@@ -186,11 +181,6 @@ class Gregius_Data_Prompt {
 				'type'              => 'string',
 				'description'       => __( 'Optional admin notes.', 'gregius-data' ),
 				'sanitize_callback' => 'sanitize_textarea_field',
-			),
-			'_gregius_prompt_selected'               => array(
-				'type'              => 'string',
-				'description'       => __( 'Whether this prompt is currently selected as active for its key+scope.', 'gregius-data' ),
-				'sanitize_callback' => 'sanitize_key',
 			),
 			'_gregius_prompt_is_factory'             => array(
 				'type'              => 'string',

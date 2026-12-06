@@ -53,9 +53,9 @@ export default function Edit({ attributes, setAttributes, clientId }) {
         className: 'gregius-rag-chat-block-editor',
     });
 
-    const systemPrompts = prompts.filter((prompt) => (prompt.prompt_type || 'system') === 'system');
-    const securityPrompts = prompts.filter((prompt) => prompt.prompt_type === 'security');
-    const evaluationPrompts = prompts.filter((prompt) => prompt.prompt_type === 'evaluation');
+    const systemPrompts = prompts.filter((prompt) => (prompt.prompt_type || 'system') === 'system' && prompt.status === 'published');
+    const securityPrompts = prompts.filter((prompt) => prompt.prompt_type === 'security' && prompt.status === 'published');
+    const evaluationPrompts = prompts.filter((prompt) => prompt.prompt_type === 'evaluation' && prompt.status === 'published');
 
     // Store clientId as blockId attribute on mount.
     useEffect(() => {
@@ -128,6 +128,32 @@ export default function Edit({ attributes, setAttributes, clientId }) {
             if (promptsResponse && promptsResponse.success && promptsResponse.data) {
                 const promptArray = Array.isArray(promptsResponse.data) ? promptsResponse.data : [];
                 setPrompts(promptArray);
+
+                // Pre-fill unset prompt slots from the published factory prompt
+                // of each type (system -> promptId, security -> securityPromptId,
+                // evaluation -> evaluationPromptId). A type with no published
+                // factory prompt leaves its slot unset (0) — no fallback.
+                const factoryByType = {};
+                promptArray.forEach((prompt) => {
+                    if (prompt.is_factory && prompt.status === 'published' && !factoryByType[prompt.prompt_type]) {
+                        factoryByType[prompt.prompt_type] = prompt.id;
+                    }
+                });
+
+                const prefill = {};
+                if (!promptId && factoryByType.system) {
+                    prefill.promptId = factoryByType.system;
+                }
+                if (!securityPromptId && factoryByType.security) {
+                    prefill.securityPromptId = factoryByType.security;
+                }
+                if (!evaluationPromptId && factoryByType.evaluation) {
+                    prefill.evaluationPromptId = factoryByType.evaluation;
+                }
+
+                if (Object.keys(prefill).length > 0) {
+                    setAttributes(prefill);
+                }
             }
 
         } catch (err) {
@@ -203,7 +229,7 @@ export default function Edit({ attributes, setAttributes, clientId }) {
                                 label={__('Security Prompt', 'gregius-data')}
                                 value={securityPromptId ? String(securityPromptId) : ''}
                                 options={[
-                                    { label: __('Use selected security prompt', 'gregius-data'), value: '' },
+                                    { label: __('No security prompt', 'gregius-data'), value: '' },
                                     ...securityPrompts.map((prompt) => ({
                                         label: prompt.title,
                                         value: String(prompt.id),
@@ -218,7 +244,7 @@ export default function Edit({ attributes, setAttributes, clientId }) {
                                 label={__('System Prompt', 'gregius-data')}
                                 value={promptId ? String(promptId) : ''}
                                 options={[
-                                    { label: __('Use selected system prompt', 'gregius-data'), value: '' },
+                                    { label: __('No system prompt', 'gregius-data'), value: '' },
                                     ...systemPrompts.map((prompt) => ({
                                         label: prompt.title,
                                         value: String(prompt.id),
@@ -233,7 +259,7 @@ export default function Edit({ attributes, setAttributes, clientId }) {
                                 label={__('Evaluation Prompt', 'gregius-data')}
                                 value={evaluationPromptId ? String(evaluationPromptId) : ''}
                                 options={[
-                                    { label: __('Use selected evaluation prompt', 'gregius-data'), value: '' },
+                                    { label: __('No evaluation prompt', 'gregius-data'), value: '' },
                                     ...evaluationPrompts.map((prompt) => ({
                                         label: prompt.title,
                                         value: String(prompt.id),

@@ -3,7 +3,7 @@ Contributors: hectorjarquin, gregiusteam
 Tags: ai, rag, semantic search, postgresql, embeddings
 Requires at least: 6.9
 Tested up to: 7.1
-Stable tag: 1.2.2
+Stable tag: 2.0.0
 Requires PHP: 8.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -169,6 +169,11 @@ Visit the contributor profiles on WordPress.org:
 18. Set the placeholder, stream answers to the page and restrict it to logged-in users.
 
 == Changelog ==
+
+= 2.0.0 =
+* Removed the site-wide "active" prompt gate — prompts are now bound per block, pre-filled from the factory prompts, and the block pickers list only published prompts
+* Removed the `/activate` REST route and the `selected`/`version` fields; `resolve_prompt()` is now explicit-only
+* Added a one-time migration to clean up the retired prompt meta and backfill existing blocks' prompt slots
 
 = 1.2.2 =
 * Inactive connections now return a graceful "inactive" response instead of a server error across every connection-using REST endpoint

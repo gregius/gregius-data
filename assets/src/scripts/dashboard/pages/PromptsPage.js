@@ -277,26 +277,6 @@ const PromptsPage = () => {
         }
     };
 
-    const selectPrompt = async (promptId) => {
-        setIsSubmitting(true);
-        setError(null);
-        setSuccess(null);
-
-        try {
-            await apiFetch({
-                path: `/gregius-data/v1/prompts/${promptId}/activate`,
-                method: 'POST',
-            });
-
-            await loadPrompts();
-            setSuccess(__('Prompt selected.', 'gregius-data'));
-        } catch (requestError) {
-            setError(requestError.message || __('Failed to select prompt.', 'gregius-data'));
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
     const deletePrompt = async (promptId) => {
         if (!window.confirm(__('Delete this prompt?', 'gregius-data'))) {
             return;
@@ -364,7 +344,7 @@ const PromptsPage = () => {
                 <Card isRounded={false} style={{ marginTop: 16 }}>
                     <CardBody style={{ textAlign: 'center', padding: '60px 40px' }}>
                         <p style={{ color: '#646970', marginBottom: '24px' }}>
-                            {__('No prompts yet. Create your first prompt to start versioning prompt strategies.', 'gregius-data')}
+                            {__('No prompts yet. Create your first prompt to start building reusable prompt strategies.', 'gregius-data')}
                         </p>
                         <Button variant="secondary" onClick={openCreateModal}>
                             {__('Add Your First Prompt', 'gregius-data')}
@@ -395,10 +375,6 @@ const PromptsPage = () => {
                                                 title: __('Edit Prompt', 'gregius-data'),
                                                 onClick: () => openEditModal(prompt),
                                             },
-                                            ...(prompt.status === 'published' && !prompt.selected ? [{
-                                                title: __('Select Prompt', 'gregius-data'),
-                                                onClick: () => selectPrompt(prompt.id),
-                                            }] : []),
                                             {
                                                 title: __('Delete Prompt', 'gregius-data'),
                                                 onClick: () => deletePrompt(prompt.id),
@@ -411,10 +387,6 @@ const PromptsPage = () => {
                             <CardBody>
                                 <Grid columns={3} gap={4}>
                                     <div>
-                                        <strong>{__('Version:', 'gregius-data')}</strong>{' '}
-                                        <span className="components-badge is-info">{`v${prompt.version || 1}`}</span>
-                                    </div>
-                                    <div>
                                         <strong>{__('Prompt Type:', 'gregius-data')}</strong>{' '}
                                         <span className="components-badge is-info">{prompt.prompt_type || 'system'}</span>
                                     </div>
@@ -423,25 +395,11 @@ const PromptsPage = () => {
                                         <span className="components-badge is-info">{prompt.status}</span>
                                     </div>
                                     <div>
-                                        <strong>{__('Activity:', 'gregius-data')}</strong>{' '}
-                                        {prompt.status === 'published' ? (
-                                            prompt.selected
-                                                ? <span className="components-badge is-success">{__('Active', 'gregius-data')}</span>
-                                                : <span className="components-badge">{__('Inactive', 'gregius-data')}</span>
-                                        ) : null}
-                                    </div>
-                                    <div>
                                         <strong>{__('Modified:', 'gregius-data')}</strong>{' '}
                                         <span className="components-badge is-info">
                                             {prompt.modified ? new Date(prompt.modified).toLocaleString() : '-'}
                                         </span>
                                     </div>
-                                    {prompt.is_factory && (
-                                        <div>
-                                            <strong>{__('Origin:', 'gregius-data')}</strong>{' '}
-                                            <span className="components-badge is-secondary">{__('System Default', 'gregius-data')}</span>
-                                        </div>
-                                    )}
                                 </Grid>
                                 {prompt.content && (
                                     <div style={{ marginTop: '16px', whiteSpace: 'pre-wrap', color: '#3c434a' }}>
