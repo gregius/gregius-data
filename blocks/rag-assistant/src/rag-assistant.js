@@ -21,7 +21,10 @@ const PROGRESS_STAGES = {
     tool_selected: { label: __('Routing request...', 'gregius-data') },
     searching: { label: __('Searching knowledge base...', 'gregius-data') },
     found: { label: __('Found sources', 'gregius-data') },
+    retrieving: { label: __('Retrieving relevant content...', 'gregius-data') },
+    reformulating: { label: __('Refining search...', 'gregius-data') },
     reranking: { label: __('Reranking results...', 'gregius-data') },
+    streaming: { label: __('Generating answer...', 'gregius-data') },
     generating: { label: __('Generating answer...', 'gregius-data') },
 };
 
@@ -35,9 +38,9 @@ const PROGRESS_STAGES = {
  * @param {string} props.agenticModelId LLM model ID for query routing and tool selection (optional).
  * @param {string} props.rerankModelId Rerank model ID for result reranking (optional).
  * @param {string} props.evaluatorModelId Evaluator model ID for retrieval-sufficiency grading (optional).
- * @param {number} props.promptId Prompt post ID (0 = active/default prompt).
- * @param {number} props.securityPromptId Security prompt post ID (0 = active/default security prompt).
- * @param {number} props.evaluationPromptId Evaluation prompt post ID (0 = active/default evaluation prompt).
+ * @param {number} props.promptId Prompt post ID (0 = no system prompt → resolution fails).
+ * @param {number} props.securityPromptId Security prompt post ID (0 = no security prompt → fail-closed).
+ * @param {number} props.evaluationPromptId Evaluation prompt post ID (0 = no evaluation prompt → fail-open default).
  * @param {string} props.placeholder Input placeholder text.
  * @param {boolean} props.useSSE Whether to use SSE streaming (default: true on frontend).
  * @return {JSX.Element} Chat interface component.
@@ -885,7 +888,13 @@ export default function ChatInterface({
 
         const stage = PROGRESS_STAGES[progressStage];
         if (!stage) {
-            return { label: progressData || __('Processing...', 'gregius-data') };
+            // progressData may be a structured object (e.g. {count, message}) for
+            // stages not present in PROGRESS_STAGES. Never render it as a React
+            // child — only a string is a valid label (React error #31 otherwise).
+            const fallbackLabel = typeof progressData === 'string' && progressData
+                ? progressData
+                : __('Processing...', 'gregius-data');
+            return { label: fallbackLabel };
         }
 
         // Special handling for 'found' stage to show count.
