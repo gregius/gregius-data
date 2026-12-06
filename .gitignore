@@ -77,3 +77,5 @@ tests/wp-phpunit/
 !.github/ISSUE_TEMPLATE/
 !.github/PULL_REQUEST_TEMPLATE.md
 !.github/workflows/
+# Playwright MCP capture artifacts
+.playwright-mcp/
