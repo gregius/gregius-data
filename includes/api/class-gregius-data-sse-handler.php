@@ -157,6 +157,24 @@ class Gregius_Data_SSE_Handler {
 	}
 
 	/**
+	 * Canonical inactive determination for a named connection.
+	 *
+	 * Reuses the same detector as the REST controller so the SSE path
+	 * enforces the active/inactive state symmetrically.
+	 *
+	 * @since 2.0.0
+	 * @param string $connection_name Connection name.
+	 * @return bool True when the connection is inactive.
+	 */
+	private function is_connection_inactive( $connection_name ) {
+		if ( ! class_exists( 'Gregius_Data_Settings_Manager' ) ) {
+			return false;
+		}
+		$settings_manager = new Gregius_Data_Settings_Manager();
+		return $settings_manager->is_connection_inactive( $connection_name );
+	}
+
+	/**
 	 * Handle RAG streaming request.
 	 *
 	 * @since 1.0.0
@@ -303,6 +321,14 @@ class Gregius_Data_SSE_Handler {
 
 		if ( empty( $llm_model_id ) ) {
 			$this->send_error( 'LLM model is required.' );
+			exit;
+		}
+
+		// Fail closed on an inactive connection, symmetric with the REST
+		// controller's inactive guard. An inactive connection is a deliberate
+		// known state and must not silently stream an answer.
+		if ( $this->is_connection_inactive( $connection_name ) ) {
+			$this->send_error( 'Connection is inactive' );
 			exit;
 		}
 
