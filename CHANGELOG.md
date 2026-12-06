@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - A single once-guarded, idempotent 2.0.0 migration that deletes the retired prompt meta (preserving `_gregius_prompt_is_factory`) and backfills existing `rag-assistant` blocks' unset prompt slots from the factory prompts.
 
+### Fixed
+- The `rag-assistant` block now respects a connection's inactive state on the frontend (SSE) path — previously only the REST endpoints rejected an inactive connection.
+- The block editor now surfaces "Connection is inactive" instead of a generic "could not render an answer" error.
+
 ## [1.2.2] - 2026-12-04
 
 ### Fixed

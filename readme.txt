@@ -174,6 +174,8 @@ Visit the contributor profiles on WordPress.org:
 * Removed the site-wide "active" prompt gate — prompts are now bound per block, pre-filled from the factory prompts, and the block pickers list only published prompts
 * Removed the `/activate` REST route and the `selected`/`version` fields; `resolve_prompt()` is now explicit-only
 * Added a one-time migration to clean up the retired prompt meta and backfill existing blocks' prompt slots
+* The RAG assistant now respects a connection's inactive state on the frontend
+* The block editor surfaces "Connection is inactive" instead of a generic error
 
 = 1.2.2 =
 * Inactive connections now return a graceful "inactive" response instead of a server error across every connection-using REST endpoint
