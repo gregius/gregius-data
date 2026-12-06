@@ -150,8 +150,7 @@ if ( ! class_exists( 'Gregius_Data_Activator' ) ) {
 				'system',
 				'You are a helpful assistant for a WordPress website. Current date: {{date}}. Current time: {{time}}.
 
-IMPORTANT: Answer questions using ONLY the provided context. Include inline citations using [Source N] markers that match the context labels (for example: [Source 1]). Keep writing natural and conversational.',
-				true
+IMPORTANT: Answer questions using ONLY the provided context. Include inline citations using [Source N] markers that match the context labels (for example: [Source 1]). Keep writing natural and conversational.'
 			);
 
 			self::seed_prompt_post(
@@ -165,8 +164,7 @@ Mark unsafe when the query requests illegal, harmful, exploitative, violent, hat
 Respond with this exact JSON shape only:
 {"status":"safe|unsafe","reason":"short reason"}
 
-Keep reason concise. Do not add extra keys or text.',
-				true
+Keep reason concise. Do not add extra keys or text.'
 			);
 
 			self::seed_prompt_post(
@@ -177,8 +175,7 @@ Keep reason concise. Do not add extra keys or text.',
 
 Answer "yes" (sufficient) only when the context covers the query\'s subject with specific, supporting detail. Answer "no" (insufficient) when the context is too thin, off-topic, stale, or missing key facts needed for a grounded answer.
 
-Be strict: prefer "no" when the context does not clearly support a grounded answer.',
-				true
+Be strict: prefer "no" when the context does not clearly support a grounded answer.'
 			);
 		}
 
@@ -190,9 +187,8 @@ Be strict: prefer "no" when the context does not clearly support a grounded answ
 		 * @param string $title       Prompt title.
 		 * @param string $prompt_type Prompt type term slug.
 		 * @param string $content     Prompt content.
-		 * @param bool   $selected    Whether prompt is active by default.
 		 */
-		private static function seed_prompt_post( $option_name, $title, $prompt_type, $content, $selected ) {
+		private static function seed_prompt_post( $option_name, $title, $prompt_type, $content ) {
 			if ( get_option( $option_name ) ) {
 				return;
 			}
@@ -218,13 +214,11 @@ Be strict: prefer "no" when the context does not clearly support a grounded answ
 
 			$hash = hash( 'sha256', str_replace( "\r\n", "\n", trim( $content ) ) );
 
-			update_post_meta( $post_id, '_gregius_prompt_version', 1 );
 			update_post_meta( $post_id, '_gregius_prompt_status', 'published' );
 			update_post_meta( $post_id, '_gregius_prompt_hash', $hash );
 			update_post_meta( $post_id, '_gregius_prompt_notes', '' );
 			update_post_meta( $post_id, '_gregius_prompt_is_factory', '1' );
 			update_post_meta( $post_id, '_gregius_prompt_factory_type', sanitize_key( $prompt_type ) );
-			update_post_meta( $post_id, '_gregius_prompt_selected', $selected ? '1' : '' );
 
 			self::ensure_prompt_infrastructure();
 
@@ -933,6 +927,190 @@ Be strict: prefer "no" when the context does not clearly support a grounded answ
 		}
 
 		/**
+		 * Remove the site-wide "active" prompt gate (2.0.0 migration).
+		 *
+		 * One-time, idempotent migration: (a) deletes `_gregius_prompt_selected`
+		 * and `_gregius_prompt_version` from existing `gregius_prompt` posts while
+		 * preserving `_gregius_prompt_is_factory`, and (b) backfills existing
+		 * `rag-assistant` blocks' unset prompt slots from the factory prompts.
+		 * Runs only on upgrade from a pre-2.0.0 install — never on a fresh 2.0.0
+		 * install.
+		 *
+		 * @since 2.0.0
+		 * @param string $installed_version The stored version before this upgrade.
+		 */
+		public static function migrate_prompt_active_removal( $installed_version = '0.0.0' ) {
+			// Idempotency guard.
+			if ( get_option( 'gregius_data_prompt_active_removal_migrated' ) ) {
+				return;
+			}
+
+			// Upgrade gate: only migrate when coming from a pre-2.0.0 install. A
+			// fresh install stores no prior version ('0.0.0') and has nothing to
+			// clean or backfill.
+			if ( '0.0.0' === (string) $installed_version || version_compare( (string) $installed_version, '2.0.0', '>=' ) ) {
+				return;
+			}
+
+			if ( is_multisite() ) {
+				$sites = get_sites( array( 'number' => 0 ) );
+
+				foreach ( $sites as $site ) {
+					switch_to_blog( (int) $site->blog_id );
+					self::migrate_prompt_active_removal_for_current_site();
+					restore_current_blog();
+				}
+
+				return;
+			}
+
+			self::migrate_prompt_active_removal_for_current_site();
+		}
+
+		/**
+		 * Migrate the current site: prompt meta cleanup + rag-assistant backfill.
+		 *
+		 * @since 2.0.0
+		 */
+		private static function migrate_prompt_active_removal_for_current_site() {
+			self::delete_prompt_active_meta();
+			self::backfill_rag_assistant_prompt_ids();
+
+			update_option( 'gregius_data_prompt_active_removal_migrated', true );
+		}
+
+		/**
+		 * Delete the retired `_gregius_prompt_selected` and `_gregius_prompt_version`
+		 * meta from every existing `gregius_prompt` post, preserving
+		 * `_gregius_prompt_is_factory`.
+		 *
+		 * @since 2.0.0
+		 */
+		private static function delete_prompt_active_meta() {
+			$prompt_ids = get_posts(
+				array(
+					'post_type'      => Gregius_Data_Prompt::POST_TYPE,
+					'post_status'    => 'any',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+				)
+			);
+
+			foreach ( (array) $prompt_ids as $prompt_id ) {
+				delete_post_meta( (int) $prompt_id, '_gregius_prompt_selected' );
+				delete_post_meta( (int) $prompt_id, '_gregius_prompt_version' );
+			}
+		}
+
+		/**
+		 * Backfill existing gregius-data `rag-assistant` blocks whose prompt slots
+		 * are unset (0) with the matching factory prompt id.
+		 *
+		 * @since 2.0.0
+		 */
+		private static function backfill_rag_assistant_prompt_ids() {
+			$system_id     = self::find_factory_prompt_id_by_type( 'system' );
+			$security_id   = self::find_factory_prompt_id_by_type( 'security' );
+			$evaluation_id = self::find_factory_prompt_id_by_type( 'evaluation' );
+
+			if ( $system_id <= 0 && $security_id <= 0 && $evaluation_id <= 0 ) {
+				return;
+			}
+
+			$post_ids = get_posts(
+				array(
+					'post_type'      => 'any',
+					'post_status'    => 'any',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					's'              => 'wp:gregius-data/rag-assistant',
+				)
+			);
+
+			foreach ( (array) $post_ids as $post_id ) {
+				$content = get_post_field( 'post_content', (int) $post_id );
+				if ( ! is_string( $content ) || '' === $content ) {
+					continue;
+				}
+
+				$blocks  = parse_blocks( $content );
+				$changed = false;
+
+				foreach ( $blocks as &$block ) {
+					if ( ! isset( $block['blockName'] ) || 'gregius-data/rag-assistant' !== $block['blockName'] ) {
+						continue;
+					}
+
+					$attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
+
+					if ( empty( $attrs['promptId'] ) && $system_id > 0 ) {
+						$attrs['promptId'] = $system_id;
+						$changed           = true;
+					}
+					if ( empty( $attrs['securityPromptId'] ) && $security_id > 0 ) {
+						$attrs['securityPromptId'] = $security_id;
+						$changed                   = true;
+					}
+					if ( empty( $attrs['evaluationPromptId'] ) && $evaluation_id > 0 ) {
+						$attrs['evaluationPromptId'] = $evaluation_id;
+						$changed                     = true;
+					}
+
+					$block['attrs'] = $attrs;
+				}
+				unset( $block );
+
+				if ( $changed ) {
+					wp_update_post(
+						array(
+							'ID'           => (int) $post_id,
+							'post_content' => serialize_blocks( $blocks ),
+						)
+					);
+				}
+			}
+		}
+
+		/**
+		 * Find the first published factory prompt of the given type.
+		 *
+		 * @since 2.0.0
+		 * @param string $prompt_type Prompt type term slug.
+		 * @return int Prompt post ID, or 0 when none exists.
+		 */
+		private static function find_factory_prompt_id_by_type( $prompt_type ) {
+			$prompt_ids = get_posts(
+				array(
+					'post_type'      => Gregius_Data_Prompt::POST_TYPE,
+					'post_status'    => 'publish',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+				)
+			);
+
+			foreach ( (array) $prompt_ids as $prompt_id ) {
+				if ( '1' !== (string) get_post_meta( (int) $prompt_id, '_gregius_prompt_is_factory', true ) ) {
+					continue;
+				}
+
+				if ( 'published' !== (string) get_post_meta( (int) $prompt_id, '_gregius_prompt_status', true ) ) {
+					continue;
+				}
+
+				if ( taxonomy_exists( Gregius_Data_Prompt::TAXONOMY ) ) {
+					$terms = wp_get_object_terms( (int) $prompt_id, Gregius_Data_Prompt::TAXONOMY, array( 'fields' => 'slugs' ) );
+					if ( is_wp_error( $terms ) || ! in_array( $prompt_type, (array) $terms, true ) ) {
+						continue;
+					}
+				}
+
+				return (int) $prompt_id;
+			}
+
+			return 0;
+		}
+
+		/**
 		 * Check plugin version and run upgrades if needed
 		 * Called on admin_init hook to catch updates while plugin is active
 		 */
@@ -951,6 +1129,7 @@ Be strict: prefer "no" when the context does not clearly support a grounded answ
 				self::seed_default_prompts();
 				self::migrate_prompt_types();
 				self::migrate_factory_prompt_to_placeholders();
+				self::migrate_prompt_active_removal( $installed_version );
 			}
 
 			self::migrate_hashingtf();

@@ -62,9 +62,8 @@ The Prompt subsystem is consumed by RAG generation, WP-CLI answer flows, and Abi
 |---|---|
 | Prompt | A `gregius_prompt` post assigned to a prompt type (system, security, or evaluation) |
 | Prompt type | Classification of a prompt into ('system' for answer generation, 'security' for query classification, or 'evaluation' for retrieval-sufficiency evaluation) via `gregius_prompt_type` taxonomy |
-| Effective prompt | The final prompt content returned by resolver after type filtering, fallback, and token expansion |
-| Explicit prompt | Prompt chosen by a provided prompt ID override (must match requested type) |
-| Selected prompt | Prompt marked by `_gregius_prompt_selected=1` and `_gregius_prompt_status=published` within a type |
+| Effective prompt | The final prompt content returned by resolver after type filtering, validation, and token expansion |
+| Explicit prompt | Prompt chosen by a provided prompt ID (must match requested type) |
 | Factory prompt | Activation-seeded prompt marked by `_gregius_prompt_is_factory=1` (one per type: System Default for system, Security Default for security, Evaluation Default for evaluation) |
 | Prompt hash | SHA256 hash of normalized prompt content |
 | Security gatekeeper | LLM-based pre-retrieval query classifier using 'security' type prompt; classifies query as safe or unsafe |

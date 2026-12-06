@@ -247,6 +247,7 @@ add_filter( 'gregius_data_vector_delete_batch_size', function( $batch_size, $mod
 | `execution_time` | `int` | Total RAG turn duration in milliseconds. |
 | `embedding_model` | `string` | Embedding model key used for vector retrieval. |
 | `chunks_used` | `int` | Number of retrieved chunks included in the LLM context. |
+| `prompt` | `array` | Resolved prompt metadata: `id` (int), `hash` (string), `source` (always `explicit`), and `prompt_type`. The `version` key was removed in 2.0.0. |
 
 **Note:** `connection` and `llm_model` are the canonical keys downstream consumers (e.g. progressive summarization in gregius-intelligence) must use to resolve the correct connection and model for follow-up LLM calls. Do not rely on `model_used` as a stable model identifier — it reflects provider versioning and may include date suffixes.
 

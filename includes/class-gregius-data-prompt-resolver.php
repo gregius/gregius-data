@@ -38,30 +38,17 @@ class Gregius_Data_Prompt_Resolver {
 			$prompt_type = 'system';
 		}
 
-		if ( $prompt_id > 0 ) {
-			$resolved = $this->get_prompt_resolution( $prompt_id, 'explicit', $prompt_type );
-
-			if ( is_array( $resolved ) ) {
-				return $resolved;
-			}
+		if ( $prompt_id <= 0 ) {
+			return new WP_Error(
+				'gregius_prompt_not_found',
+				__( 'No prompt id was provided for the RAG pipeline.', 'gregius-data' )
+			);
 		}
 
-		$selected_prompt_id = $this->find_prompt_id_by_meta( '_gregius_prompt_selected', '1', $prompt_type );
-		if ( $selected_prompt_id > 0 ) {
-			$resolved = $this->get_prompt_resolution( $selected_prompt_id, 'selected', $prompt_type );
+		$resolved = $this->get_prompt_resolution( $prompt_id, $prompt_type );
 
-			if ( is_array( $resolved ) ) {
-				return $resolved;
-			}
-		}
-
-		$factory_prompt_id = $this->find_prompt_id_by_meta( '_gregius_prompt_is_factory', '1', $prompt_type );
-		if ( $factory_prompt_id > 0 ) {
-			$resolved = $this->get_prompt_resolution( $factory_prompt_id, 'factory', $prompt_type );
-
-			if ( is_array( $resolved ) ) {
-				return $resolved;
-			}
+		if ( is_array( $resolved ) ) {
+			return $resolved;
 		}
 
 		return new WP_Error(
@@ -75,11 +62,10 @@ class Gregius_Data_Prompt_Resolver {
 	 *
 	 * @since 1.0.0
 	 * @param int    $prompt_id   Prompt post ID.
-	 * @param string $source      Resolution source label.
 	 * @param string $prompt_type Prompt type taxonomy slug.
 	 * @return array|null
 	 */
-	private function get_prompt_resolution( $prompt_id, $source, $prompt_type ) {
+	private function get_prompt_resolution( $prompt_id, $prompt_type ) {
 		$post = get_post( $prompt_id );
 		if ( ! $post || Gregius_Data_Prompt::POST_TYPE !== $post->post_type ) {
 			return null;
@@ -99,8 +85,7 @@ class Gregius_Data_Prompt_Resolver {
 			return null;
 		}
 
-		$meta_version = (int) get_post_meta( $prompt_id, '_gregius_prompt_version', true );
-		$meta_hash    = get_post_meta( $prompt_id, '_gregius_prompt_hash', true );
+		$meta_hash = get_post_meta( $prompt_id, '_gregius_prompt_hash', true );
 
 		if ( empty( $meta_hash ) ) {
 			$meta_hash = $this->hash_content( $prompt_content );
@@ -111,9 +96,8 @@ class Gregius_Data_Prompt_Resolver {
 			'content'    => $this->expand_tokens( $prompt_content ),
 			'metadata'   => array(
 				'id'          => $prompt_id,
-				'version'     => $meta_version > 0 ? $meta_version : 1,
 				'hash'        => sanitize_text_field( $meta_hash ),
-				'source'      => $source,
+				'source'      => 'explicit',
 				'prompt_type' => $prompt_type,
 			),
 			'evaluation' => $this->resolve_evaluation_meta( $prompt_id ),
@@ -164,48 +148,6 @@ class Gregius_Data_Prompt_Resolver {
 		}
 
 		return $decoded;
-	}
-
-	/**
-	 * Find the first published prompt matching a meta value.
-	 *
-	 * @since 1.0.0
-	 * @param string $meta_key    Meta key.
-	 * @param string $meta_value  Meta value.
-	 * @param string $prompt_type Prompt type taxonomy slug.
-	 * @return int
-	 */
-	private function find_prompt_id_by_meta( $meta_key, $meta_value, $prompt_type ) {
-		$posts = get_posts(
-			array(
-				'post_type'      => Gregius_Data_Prompt::POST_TYPE,
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-			)
-		);
-
-		$normalized_prompt_type = sanitize_key( $prompt_type );
-
-		foreach ( $posts as $post_id ) {
-			if ( ! $this->prompt_has_type( (int) $post_id, $normalized_prompt_type ) ) {
-				continue;
-			}
-
-			$record_meta_value = (string) get_post_meta( (int) $post_id, $meta_key, true );
-			if ( (string) $meta_value !== $record_meta_value ) {
-				continue;
-			}
-
-			$record_status = (string) get_post_meta( (int) $post_id, '_gregius_prompt_status', true );
-			if ( 'published' !== $record_status ) {
-				continue;
-			}
-
-			return (int) $post_id;
-		}
-
-		return 0;
 	}
 
 	/**

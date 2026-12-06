@@ -22,14 +22,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * ## EXAMPLES
  *
- *     # Simple question with defaults
- *     $ wp gregius-data answer "What is dementia care?"
+ *     # Simple question with a prompt override (a prompt is required)
+ *     $ wp gregius-data answer "What is dementia care?" --prompt-id=123
  *
  *     # With specific models
- *     $ wp gregius-data answer "What are best practices?" --answer-model=gpt-4
+ *     $ wp gregius-data answer "What are best practices?" --prompt-id=123 --answer-model=gpt-4
  *
  *     # Output as JSON
- *     $ wp gregius-data answer "What services?" --format=json
+ *     $ wp gregius-data answer "What services?" --prompt-id=123 --format=json
  *
  * @when after_wp_load
  *
@@ -88,6 +88,9 @@ class Gregius_Data_CLI_Answer {
 	 * [--evaluation-prompt=<id>]
 	 * : gregius_prompt post ID for evaluation criteria (optional).
 	 *
+	 * [--security-prompt-id=<id>]
+	 * : gregius_prompt post ID for the security gatekeeper (optional). Required for the security gate; fail-closed when omitted.
+	 *
 	 * [--answer-model=<model>]
 	 * : Model for generating response.
 	 * ---
@@ -95,10 +98,10 @@ class Gregius_Data_CLI_Answer {
 	 * ---
 	 *
 	 * [--prompt-id=<id>]
-	 * : Use a specific gregius_prompt post ID.
+	 * : gregius_prompt post ID for the system prompt. Required unless --prompt is given.
 	 *
 	 * [--prompt=<identifier>]
-	 * : Use a prompt by identifier (post ID, slug, or exact title).
+	 * : Prompt by identifier (post ID, slug, or exact title). Required unless --prompt-id is given.
 	 *
 	 * [--format=<format>]
 	 * : Output format.
@@ -111,17 +114,18 @@ class Gregius_Data_CLI_Answer {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     # Simple question with defaults
-	 *     $ wp gregius-data answer "What is dementia care?"
+	 *     # Simple question with a prompt override (a system prompt is required)
+	 *     $ wp gregius-data answer "What is dementia care?" --prompt-id=123
 	 *
 	 *     # Full model specification
 	 *     $ wp gregius-data answer "What are best practices?" \
+	 *         --prompt-id=123 \
 	 *         --connection=gregius-data \
 	 *         --embedding-model=hashingtf-murmur3-1024 \
 	 *         --answer-model=gpt-4
 	 *
 	 *     # Output as JSON for automation
-	 *     $ wp gregius-data answer "What services do you offer?" --format=json
+	 *     $ wp gregius-data answer "What services do you offer?" --prompt-id=123 --format=json
 	 *
 	 *     # Force a specific prompt by post ID
 	 *     $ wp gregius-data answer "What services?" --prompt-id=123
@@ -148,6 +152,7 @@ class Gregius_Data_CLI_Answer {
 		$rerank_model         = $assoc_args['rerank-model'] ?? '';
 		$evaluator_model      = $assoc_args['evaluator-model'] ?? '';
 		$evaluation_prompt_id = absint( $assoc_args['evaluation-prompt'] ?? 0 );
+		$security_prompt_id   = absint( $assoc_args['security-prompt-id'] ?? 0 );
 		$answer_model         = $assoc_args['answer-model'] ?? 'gpt-4o-mini';
 		$format               = $assoc_args['format'] ?? 'table';
 		$prompt_id            = $this->resolve_prompt_id( $assoc_args );
@@ -187,6 +192,7 @@ class Gregius_Data_CLI_Answer {
 				'rerank_model'         => $rerank_model,
 				'evaluator_model'      => $evaluator_model,
 				'evaluation_prompt_id' => $evaluation_prompt_id,
+				'security_prompt_id'   => $security_prompt_id,
 				'answer_model'         => $answer_model,
 				'prompt_id'            => $prompt_id,
 				'conversation_id'      => $conversation_id,
@@ -248,7 +254,10 @@ class Gregius_Data_CLI_Answer {
 		}
 
 		if ( null === $raw_prompt_id && null === $identifier ) {
-			return 0;
+			return new WP_Error(
+				'gregius_data_cli_prompt_required',
+				__( 'A system prompt is required. Provide --prompt-id or --prompt.', 'gregius-data' )
+			);
 		}
 
 		if ( null !== $raw_prompt_id ) {

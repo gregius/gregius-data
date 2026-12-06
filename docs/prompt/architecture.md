@@ -128,17 +128,17 @@ Persistence dependencies:
   - Tradeoff: Resolver changes can impact all prompt consumers.
 - Traceability: PROMPT-FR-03, PROMPT-FR-04, PROMPT-FR-05, PROMPT-DR-03.
 
-### Decision AD-02: Metadata-driven fallback chain
+### Decision AD-02: Explicit-only resolution
 
-- Status: Accepted
-- Decision: Resolve prompts in strict order explicit -> selected -> factory using `_gregius_prompt_selected` and `_gregius_prompt_is_factory` markers.
-- Rationale: Supports deterministic overrides while preserving safe default behavior.
+- Status: Accepted (revised 2.0.0)
+- Decision: Resolve prompts only from an explicit prompt id — no site-wide selected or factory fallback. The `_gregius_prompt_is_factory` marker is retained solely as an insert-time pre-fill input.
+- Rationale: Prompts become peers of models (per-block binding), eliminating the site-wide "active" pointer that left REST-created prompts inert.
 - Alternatives considered:
   - Selected-only resolution.
   - Title/slug heuristics as default fallback.
 - Consequences:
-  - Positive: Predictable behavior and robust fallback.
-  - Tradeoff: Metadata integrity is a dependency.
+  - Positive: Predictable explicit binding and no ambiguous default.
+  - Tradeoff: Every resolution path must supply an explicit prompt id (or handle `WP_Error`).
 - Traceability: PROMPT-FR-03, PROMPT-DR-05, PROMPT-QR-01.
 
 ### Decision AD-03: Runtime token expansion

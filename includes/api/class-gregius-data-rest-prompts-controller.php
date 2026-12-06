@@ -2,7 +2,7 @@
 /**
  * REST API: Prompts Controller
  *
- * Provides admin-only prompt CRUD and activation operations.
+ * Provides admin-only prompt CRUD operations.
  *
  * @package Gregius_Data
  * @since 1.0.0
@@ -68,18 +68,6 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_item' ),
-					'permission_callback' => array( $this, 'admin_permissions_check' ),
-				),
-			)
-		);
-
-		register_rest_route(
-			$this->namespace,
-			'/' . $this->rest_base . '/(?P<id>\d+)/activate',
-			array(
-				array(
-					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => array( $this, 'activate_item' ),
 					'permission_callback' => array( $this, 'admin_permissions_check' ),
 				),
 			)
@@ -166,8 +154,7 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 			$status = 'draft';
 		}
 
-		$version = $this->get_next_version();
-		$hash    = $this->hash_content( $content );
+		$hash = $this->hash_content( $content );
 
 		$post_id = wp_insert_post(
 			array(
@@ -184,7 +171,7 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 			return $post_id;
 		}
 
-		$this->write_prompt_meta( $post_id, $version, $status, $hash, $notes );
+		$this->write_prompt_meta( $post_id, $status, $hash, $notes );
 		$this->write_evaluation_meta( $post_id, $evaluation_primitive, $evaluation_criteria, $evaluation_sufficiency );
 		$this->set_prompt_type( $post_id, $prompt_type );
 
@@ -197,7 +184,6 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 			null,
 			array(
 				'prompt_id' => $post_id,
-				'version'   => $version,
 				'status'    => $status,
 			)
 		);
@@ -261,11 +247,6 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 			$status = 'draft';
 		}
 
-		$version = (int) get_post_meta( $post_id, '_gregius_prompt_version', true );
-		if ( $version <= 0 ) {
-			$version = 1;
-		}
-
 		$updated = wp_update_post(
 			array(
 				'ID'           => $post_id,
@@ -280,15 +261,11 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 		}
 
 		$hash = $this->hash_content( $content );
-		$this->write_prompt_meta( $post_id, $version, $status, $hash, $notes );
+		$this->write_prompt_meta( $post_id, $status, $hash, $notes );
 		if ( $evaluation_provided ) {
 			$this->write_evaluation_meta( $post_id, $evaluation_primitive, $evaluation_criteria, $evaluation_sufficiency );
 		}
 		$this->set_prompt_type( $post_id, $prompt_type );
-
-		if ( 'draft' === $status ) {
-			update_post_meta( $post_id, '_gregius_prompt_selected', '' );
-		}
 
 		$post = get_post( $post_id );
 
@@ -319,7 +296,6 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 			);
 		}
 
-		update_post_meta( $post_id, '_gregius_prompt_selected', '' );
 		wp_trash_post( $post_id );
 
 		return new WP_REST_Response(
@@ -328,47 +304,6 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 				'data'    => array(
 					'id' => $post_id,
 				),
-			),
-			200
-		);
-	}
-
-	/**
-	 * Activate a prompt for its key+scope and deactivate others.
-	 *
-	 * @param WP_REST_Request $request Request object.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function activate_item( $request ) {
-		$post_id = absint( $request['id'] );
-		$post    = get_post( $post_id );
-
-		if ( ! $post || Gregius_Data_Prompt::POST_TYPE !== $post->post_type ) {
-			return new WP_Error(
-				'gregius_prompt_not_found',
-				__( 'Prompt not found.', 'gregius-data' ),
-				array( 'status' => 404 )
-			);
-		}
-
-		$prompt_status = get_post_meta( $post_id, '_gregius_prompt_status', true );
-		if ( 'published' !== $prompt_status ) {
-			return new WP_Error(
-				'gregius_prompt_not_published',
-				__( 'Only published prompts can be selected.', 'gregius-data' ),
-				array( 'status' => 400 )
-			);
-		}
-
-		$prompt_type = $this->get_prompt_type( $post_id );
-
-		$this->deselect_other_prompts( $post_id, $prompt_type );
-		update_post_meta( $post_id, '_gregius_prompt_selected', '1' );
-
-		return new WP_REST_Response(
-			array(
-				'success' => true,
-				'data'    => $this->prepare_prompt_output( get_post( $post_id ) ),
 			),
 			200
 		);
@@ -438,9 +373,7 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 				'content'     => $post->post_content,
 				'prompt_type' => $this->get_prompt_type( $post->ID ),
 				'notes'       => (string) get_post_meta( $post->ID, '_gregius_prompt_notes', true ),
-				'version'     => (int) get_post_meta( $post->ID, '_gregius_prompt_version', true ),
 				'status'      => '' !== (string) get_post_meta( $post->ID, '_gregius_prompt_status', true ) ? (string) get_post_meta( $post->ID, '_gregius_prompt_status', true ) : 'draft',
-				'selected'    => '1' === get_post_meta( $post->ID, '_gregius_prompt_selected', true ),
 				'is_factory'  => '1' === get_post_meta( $post->ID, '_gregius_prompt_is_factory', true ),
 				'hash'        => '' !== (string) get_post_meta( $post->ID, '_gregius_prompt_hash', true ) ? (string) get_post_meta( $post->ID, '_gregius_prompt_hash', true ) : $this->hash_content( $post->post_content ),
 				// phpcs:ignore PHPCompatibility.Extensions.RemovedExtensions.mysql_DeprecatedRemoved -- mysql_to_rfc3339() is a WordPress core function, not the deprecated mysql_ extension.
@@ -491,13 +424,11 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 	 * Write prompt meta set.
 	 *
 	 * @param int    $post_id Post ID.
-	 * @param int    $version Prompt version.
 	 * @param string $status  Prompt status.
 	 * @param string $hash    Prompt hash.
 	 * @param string $notes   Prompt notes.
 	 */
-	private function write_prompt_meta( $post_id, $version, $status, $hash, $notes ) {
-		update_post_meta( $post_id, '_gregius_prompt_version', (int) $version );
+	private function write_prompt_meta( $post_id, $status, $hash, $notes ) {
 		update_post_meta( $post_id, '_gregius_prompt_status', $status );
 		update_post_meta( $post_id, '_gregius_prompt_hash', $hash );
 		update_post_meta( $post_id, '_gregius_prompt_notes', $notes );
@@ -615,63 +546,6 @@ class Gregius_Data_REST_Prompts_Controller extends WP_REST_Controller {
 		}
 
 		return null;
-	}
-
-	/**
-	 * Get next version number for a key and scope.
-	 *
-	 * @return int Sequence number across all prompts.
-	 */
-	private function get_next_version() {
-		$posts = get_posts(
-			array(
-				'post_type'      => Gregius_Data_Prompt::POST_TYPE,
-				'post_status'    => array( 'publish', 'draft' ),
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-			)
-		);
-
-		return count( $posts ) + 1;
-	}
-
-	/**
-	 * Deactivate active prompts in same key/scope except target.
-	 *
-	 * @param int    $active_post_id Active prompt ID.
-	 * @param string $prompt_type    Prompt type slug.
-	 */
-	private function deselect_other_prompts( $active_post_id, $prompt_type ) {
-		$selected_posts = get_posts(
-			array(
-				'post_type'      => Gregius_Data_Prompt::POST_TYPE,
-				'post_status'    => array( 'publish' ),
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-			)
-		);
-
-		$active_id      = (int) $active_post_id;
-		$selected_posts = array_filter(
-			$selected_posts,
-			function ( $post_id ) use ( $active_id ) {
-				return (int) $post_id !== $active_id && '1' === get_post_meta( (int) $post_id, '_gregius_prompt_selected', true );
-			}
-		);
-
-		if ( taxonomy_exists( Gregius_Data_Prompt::TAXONOMY ) ) {
-			$normalized_prompt_type = $this->normalize_prompt_type( $prompt_type );
-			$selected_posts         = array_filter(
-				$selected_posts,
-				function ( $post_id ) use ( $normalized_prompt_type ) {
-					return has_term( $normalized_prompt_type, Gregius_Data_Prompt::TAXONOMY, (int) $post_id );
-				}
-			);
-		}
-
-		foreach ( $selected_posts as $post_id ) {
-			update_post_meta( $post_id, '_gregius_prompt_selected', '' );
-		}
 	}
 
 	/**

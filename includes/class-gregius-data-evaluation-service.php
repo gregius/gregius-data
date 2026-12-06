@@ -405,13 +405,14 @@ class Gregius_Data_Evaluation_Service {
 				'agentic_model'   => $config['agentic_model'],
 				'rerank_model'    => $config['rerank_model'],
 				'evaluator_model' => $config['evaluator_model'],
-				'answer_model'    => $config['answer_model'],
-				'prompt_id'       => isset( $sample['prompt_id'] ) ? absint( $sample['prompt_id'] ) : 0,
-				'conversation_id' => '',
-				'source'          => array(
+				'answer_model'       => $config['answer_model'],
+				'prompt_id'          => isset( $sample['prompt_id'] ) ? absint( $sample['prompt_id'] ) : 0,
+				'security_prompt_id' => isset( $sample['security_prompt_id'] ) ? absint( $sample['security_prompt_id'] ) : 0,
+				'conversation_id'    => '',
+				'source'             => array(
 					'type' => 'evaluation-cli',
 				),
-				'messages'        => array(),
+				'messages'           => array(),
 			),
 			$rag_service
 		);

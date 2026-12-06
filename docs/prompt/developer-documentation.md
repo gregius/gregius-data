@@ -38,11 +38,9 @@ Source:
 Prompt metadata is namespaced under `_gregius_prompt_*` keys.
 
 Core keys used by subsystem behavior:
-- `_gregius_prompt_version`
 - `_gregius_prompt_status`
 - `_gregius_prompt_hash`
 - `_gregius_prompt_notes`
-- `_gregius_prompt_selected`
 - `_gregius_prompt_is_factory`
 
 These keys are registered by `Gregius_Data_Prompt::register_meta_fields()` (hooked onto the `init` action). The activator also writes an auxiliary key `_gregius_prompt_factory_type` (a factory-type hint written at seed time and read by `resolve_factory_prompt_type()`); it is not part of the registered meta schema.
@@ -86,38 +84,34 @@ Source:
 - `includes/class-gregius-data-prompt-resolver.php`
 
 Primary API:
-- `resolve_prompt( $prompt_id = 0, $prompt_type = 'system' )`
+- `resolve_prompt( $prompt_id, $prompt_type = 'system' )`
 
 Parameters:
-- `$prompt_id` (int, optional): Explicit prompt ID to attempt first. A wrong-type or otherwise invalid explicit ID is skipped (falling through to selected, then factory); resolution only fails if all three candidates are unavailable.
-- `$prompt_type` (string): 'system', 'security', or 'evaluation'. Filters candidates by type term assignment.
+- `$prompt_id` (int, required): Explicit prompt post ID. Resolution is explicit-only — there is no site-wide selected or factory fallback. A missing (`0`) or invalid id returns `WP_Error`.
+- `$prompt_type` (string): 'system', 'security', or 'evaluation'. The prompt's type term must match.
 
 Return contract:
 - success: array with
   - `content` (effective prompt text)
   - `metadata.id`
-  - `metadata.version`
   - `metadata.hash`
-  - `metadata.source` (`explicit` | `selected` | `factory`)
+  - `metadata.source` (always `explicit`)
   - `metadata.prompt_type` ('system', 'security', or 'evaluation')
 - failure: `WP_Error( 'gregius_prompt_not_found', ... )`
 
-**Important**: Each type maintains independent selected/factory state. Resolving one type (system, security, or evaluation) never returns a prompt of another type.
+There is no `metadata.version` key (removed in 2.0.0).
 
 [SRS: PROMPT-FR-04, PROMPT-FR-05, PROMPT-DR-04, PROMPT-DR-07, PROMPT-OR-02]
 
-### 3.1 Resolution order (type-scoped)
+### 3.1 Resolution (explicit-only)
 
-Fallback order is deterministic within the requested type:
-1. Explicit prompt ID (if provided; must match requested type)
-2. Selected prompt (`_gregius_prompt_selected=1`, published, and of requested type)
-3. Factory prompt (`_gregius_prompt_is_factory=1`, published, and of requested type)
+The resolver resolves only the explicit prompt post, validating each candidate:
+- post type is `gregius_prompt`
+- prompt-type term matches the requested type
+- non-empty (trimmed) post content
+- not-draft `_gregius_prompt_status`
 
-Resolver skips invalid candidates:
-- wrong post type (not `gregius_prompt`)
-- empty post content
-- draft `_gregius_prompt_status`
-- type mismatch (the prompt's type term does not match the requested type)
+Any failed validation returns `WP_Error` (code `gregius_prompt_not_found`). There is no fallback to a site-wide selected or factory prompt.
 
 A prompt with no type term is treated as `system` type: it resolves for a `system` request, but does not match a `security` or `evaluation` request.
 
@@ -149,13 +143,12 @@ If hash metadata is missing, resolver computes and persists it.
 Source:
 - `includes/api/class-gregius-data-rest-prompts-controller.php`
 
-Routes are registered under `/wp-json/gregius-data/v1/prompts` with support for list/create/update/delete plus activation operations.
+Routes are registered under `/wp-json/gregius-data/v1/prompts` with support for list/create/update/delete.
 
 | Route | Methods | Controller callback |
 |---|---|---|
 | `/prompts` | GET, POST | `get_items()`, `create_item()` |
 | `/prompts/{id}` | PUT/PATCH/POST, DELETE | `update_item()`, `delete_item()` |
-| `/prompts/{id}/activate` | POST | `activate_item()` |
 
 Permission model:
 - Administrative capability checks are required for prompt management operations (`admin_permissions_check()` requires the `manage_options` capability).
@@ -168,11 +161,7 @@ Create/Update endpoints (`POST /prompts`, `PUT /prompts/<id>`):
 - Store type via `wp_set_object_terms()` under `gregius_prompt_type` taxonomy
 - Return `prompt_type` in response payload
 
-Activation endpoint (`POST /prompts/<id>/activate`):
-- Retrieves current prompt type
-- Passes type to `deselect_other_prompts()` for type-scoped deactivation
-- Only deselects OTHER prompts of SAME type; leaves other types unaffected
-- Example: Activating a 'system' prompt will deactivate other 'system' prompts but leave 'security' and 'evaluation' selections unchanged
+The `POST /prompts/<id>/activate` route and its `activate_item()`/`deselect_other_prompts()` logic were removed in 2.0.0 (no site-wide "active" pointer).
 
 Payload example:
 ```json
@@ -192,8 +181,6 @@ Response example:
   "title": "My Custom System Prompt",
   "prompt_type": "system",
   "status": "published",
-  "version": 1,
-  "selected": true,
   "is_factory": false,
   "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "modified": "2026-04-19T12:34:56Z",
@@ -204,7 +191,7 @@ Response example:
 
 Operational notes:
 - Prompt resource responses include prompt metadata fields used by admin UI and integration code paths.
-- Activation endpoints normalize selected/factory state updates through controller logic.
+- The `version` and `selected` response fields were removed in 2.0.0.
 
 [SRS: PROMPT-FR-07, PROMPT-FR-16, PROMPT-FR-06, PROMPT-OR-01, PROMPT-OR-07, PROMPT-DR-07]
 
@@ -239,7 +226,7 @@ Return:
 ### 5.2 Security check behavior
 
 Gatekeeper workflow:
-1. Resolves active 'security' type prompt via `resolve_prompt( 0, 'security' )`
+1. Resolves the explicit security prompt via `resolve_prompt( security_prompt_id, 'security' )` (fail-closed — a missing security prompt returns `WP_Error` and rejects the request)
 2. Invokes LLM with:
    - System message: resolved security prompt content
    - User message: user query
@@ -275,7 +262,7 @@ Source:
 - `includes/rag/class-gregius-data-rag-service.php`
 - `includes/ai/providers/class-gregius-data-typesafe-provider.php`
 
-The evaluation prompt instructs the optional **evaluator model** (TypeSafe Jev, model type `evaluator`) to judge whether the retrieved context sufficiently answers a query. The RAG service resolves it with `resolve_prompt( 0, 'evaluation' )` and runs the retrieval-sufficiency evaluation. An `evaluation` prompt may carry an evaluation primitive (`noul` | `choice` | `score`), that primitive's criteria, and (for `choice`/`score`) a sufficiency designation, stored as prompt postmeta (`_gregius_prompt_evaluation_primitive`, `_gregius_prompt_evaluation_criteria`, `_gregius_prompt_evaluation_sufficiency`) and surfaced by the prompt resolver alongside `content`.
+The evaluation prompt instructs the optional **evaluator model** (TypeSafe Jev, model type `evaluator`) to judge whether the retrieved context sufficiently answers a query. The RAG service resolves it with `resolve_prompt( evaluation_prompt_id, 'evaluation' )` (fail-open — the default instruction when no explicit evaluation prompt is set) and runs the retrieval-sufficiency evaluation. An `evaluation` prompt may carry an evaluation primitive (`noul` | `choice` | `score`), that primitive's criteria, and (for `choice`/`score`) a sufficiency designation, stored as prompt postmeta (`_gregius_prompt_evaluation_primitive`, `_gregius_prompt_evaluation_criteria`, `_gregius_prompt_evaluation_sufficiency`) and surfaced by the prompt resolver alongside `content`.
 
 Behavior:
 - The evaluator issues the configured primitive's typed question — the prompt content as `instructions`, the configured `criteria` forwarded verbatim — and maps the answer into `correct | insufficient | error`.
@@ -314,7 +301,6 @@ Activation seeds THREE factory prompts via `seed_default_prompts()`:
 - Title: 'System Default'
 - Type: 'system'
 - Status: 'published'
-- Selected: true (active by default)
 - Content: Standard helpful assistant prompt with date/time placeholders
 - Guard option: `gregius_data_default_prompt_seeded`
 
@@ -322,7 +308,6 @@ Activation seeds THREE factory prompts via `seed_default_prompts()`:
 - Title: 'Security Default'
 - Type: 'security'
 - Status: 'published'
-- Selected: true (active by default)
 - Content: Prompt to classify queries as safe/unsafe
 - Guard option: `gregius_data_security_prompt_seeded`
 
@@ -330,7 +315,6 @@ Activation seeds THREE factory prompts via `seed_default_prompts()`:
 - Title: 'Evaluation Default'
 - Type: 'evaluation'
 - Status: 'published'
-- Selected: true (active by default)
 - Content: Prompt judging whether the retrieved context is sufficient for the query
 - Guard option: `gregius_data_evaluation_prompt_seeded`
 
@@ -365,7 +349,7 @@ Source:
 - `includes/rag/class-gregius-data-rag-service.php`
 
 System prompt resolution:
-- Resolves system prompt via `Gregius_Data_Prompt_Resolver::resolve_prompt( 0, 'system' )` before invoking answer model
+- Resolves system prompt via `Gregius_Data_Prompt_Resolver::resolve_prompt( prompt_id, 'system' )` before invoking answer model
 - Exposed to filter `gregius_data_rag_system_prompt`
 
 Security gatekeeper check:
@@ -419,7 +403,7 @@ Primary integration hooks:
 Guidance:
 - Prefer prompt-content mutation through the documented filter in consumer context.
 - Avoid direct mutation of resolver internals unless changing subsystem contract intentionally.
-- For security gatekeeper customization, update the active 'security' type prompt in admin UI.
+- For security gatekeeper customization, select a published 'security' type prompt in the block editor.
 
 ## 10. Troubleshooting
 
@@ -429,7 +413,7 @@ Check:
 1. Prompt exists and is `gregius_prompt` post type.
 2. Prompt has non-empty content.
 3. `_gregius_prompt_status` is not `draft`.
-4. Selected/factory marker metadata is set correctly when relying on fallback behavior.
+4. An explicit prompt id is supplied and resolves to a published, non-draft prompt.
 
 ### Ambiguous or invalid prompt override
 
@@ -454,7 +438,7 @@ Check:
 
 Documented and code-backed:
 - Prompt CPT + metadata contract
-- Deterministic prompt resolver behavior and fallback order
+- Explicit-only prompt resolver behavior
 - Runtime token expansion and deterministic hashing
 - REST prompt management with admin permission boundaries
 - Activation seed and placeholder migration idempotency
