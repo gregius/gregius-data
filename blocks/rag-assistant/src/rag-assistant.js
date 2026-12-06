@@ -564,7 +564,15 @@ export default function ChatInterface({
                     },
                 });
 
-                // API returns { success: true, data: {...} }
+                // API returns { success: true, data: {...} } on success, or
+                // { success: false, reason, error } on an inactive connection.
+                // Surface the real reason instead of the generic "could not
+                // render an answer" fallback.
+                if (response && response.success === false) {
+                    handleError(response.error || response.message);
+                    return;
+                }
+
                 const result = response.data || response;
                 handleComplete(result);
             } catch (err) {
