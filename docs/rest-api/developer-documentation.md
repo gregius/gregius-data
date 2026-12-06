@@ -292,6 +292,7 @@ Key notes:
 - `POST /rag/chat` accepts optional structured `metadata_filter` and `metadata_manifest` fields for scoped retrieval context.
 - `POST /rag/chat` accepts optional `manifest` (object) and `forced_tool` (string) to enable deterministic tool execution and manifest-aware context handling.
 - `forced_tool` executes a tool deterministically when it matches one registered via `gregius_data_rag_tools` (for example `search_entity_content`, `search_content`, `compare_content`); unsupported values fall back to normal routing.
+- Inactive connections fail closed: `POST /rag/chat` and `POST /rag/action` return the canonical graceful response, and the SSE stream (admin-ajax action `gregius_data_rag_stream`) emits an SSE `error` event (`Connection is inactive`) instead of streaming an answer (since 2.0.0). See [docs/rag §5](../rag/developer-documentation.md#5-rest-api-entry-points).
 
 ### 4.16 RAG Journey Controller
 

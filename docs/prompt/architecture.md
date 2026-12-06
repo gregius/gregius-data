@@ -11,7 +11,7 @@ Describe the architecture of the Prompt subsystem that provides resolved system 
 
 In scope:
 - Prompt storage and metadata model with type taxonomy.
-- Prompt resolver fallback and token expansion behavior, type-scoped.
+- Prompt resolver explicit-ID resolution and token expansion behavior, type-scoped.
 - Security gatekeeper LLM-based query classification mechanism.
 - Prompt REST management interface and permissions.
 - Lifecycle seed and migration behavior for factory system, security, and evaluation prompts (System Default, Security Default, and Evaluation Default).
@@ -35,7 +35,7 @@ Out of scope:
 ## 3. Architecture Context (AV-01)
 
 System context summary:
-The Prompt subsystem is an internal service consumed by RAG generation and upstream command/ability entrypoints. It stores prompt records as WordPress posts organized by type (system, security, evaluation), resolves effective prompt content with controlled fallback and runtime expansion, and enforces security gatekeeper LLM-based classification before retrieval.
+The Prompt subsystem is an internal service consumed by RAG generation and upstream command/ability entrypoints. It stores prompt records as WordPress posts organized by type (system, security, evaluation), resolves effective prompt content from an explicit prompt ID with runtime expansion, and enforces security gatekeeper LLM-based classification before retrieval.
 
 Interfaces at context level:
 - WordPress post/meta storage for `gregius_prompt` data with `gregius_prompt_type` taxonomy.
@@ -62,23 +62,21 @@ Element responsibilities:
 | Element | Responsibility |
 |---|---|
 | Prompt CPT + Taxonomy Registrar | Registers `gregius_prompt` post type, metadata schema, and `gregius_prompt_type` non-hierarchical taxonomy with 'system', 'security', and 'evaluation' terms. |
-| Prompt Resolver | Resolves effective prompt by fallback order, validity rules, token expansion, hash maintenance, and type-scoping (e.g., resolve('system') or resolve('security')). |
-| Prompt REST Controller | Exposes prompt CRUD + activate routes with capability checks, prompt_type parameter handling, type-scoped activation (deselects only prompts of same type). |
+| Prompt Resolver | Resolves effective prompt from an explicit prompt ID, with validity rules, token expansion, hash maintenance, and type-scoping (e.g., resolve('system') or resolve('security')). |
+| Prompt REST Controller | Exposes prompt CRUD routes with capability checks and prompt_type parameter handling. |
 | Security Gatekeeper Check | Pre-retrieval LLM-based query classifier; resolves 'security' prompt, invokes LLM with security prompt as system message, parses classify response (safe/unsafe), blocks unsafe queries. |
-| Lifecycle Seed/Migration | Seeds System Default (system, active), Security Default (security, active), and Evaluation Default (evaluation, active) prompts idempotently; migrates legacy prompts to 'system' type; migrates baked date/time text to placeholders. |
+| Lifecycle Seed/Migration | Seeds System Default (system), Security Default (security), and Evaluation Default (evaluation) factory prompts idempotently; migrates legacy prompts to 'system' type; migrates baked date/time text to placeholders. |
 | Prompt Consumers | Supply optional prompt override context, request type-scoped resolution, consume resolved prompt output, integrate security check results into interaction logs. |
 
 ### 4.2 Runtime Interaction View (AV-03)
 
 Type-scoped prompt resolution flow (used for system, security, or evaluation prompts):
-1. Consumer calls resolver with prompt type ('system', 'security', or 'evaluation') and optional explicit prompt ID.
-2. Resolver filters candidates by type via taxonomy query.
-3. Resolver attempts explicit prompt (validated against requested type).
-4. If explicit prompt is unavailable/invalid for type, resolver attempts selected prompt marker (filtered by type).
-5. If selected prompt is unavailable/invalid for type, resolver attempts factory prompt marker (filtered by type).
-6. Resolver validates prompt post type, non-empty content, non-draft status, and type term assignment.
-7. Resolver expands `{{date}}`, `{{time}}`, `{{datetime}}` tokens.
-8. Resolver returns content plus prompt metadata (`id`, `version`, `hash`, `source`, `prompt_type`) or structured error.
+1. Consumer calls resolver with prompt type ('system', 'security', or 'evaluation') and a required explicit prompt ID.
+2. Resolver returns `WP_Error` when no prompt ID is provided.
+3. Resolver loads the explicit prompt post and validates post type, non-empty content, non-draft status, and type term assignment.
+4. Resolver computes (or maintains) the content hash.
+5. Resolver expands `{{date}}`, `{{time}}`, `{{datetime}}` tokens.
+6. Resolver returns content plus prompt metadata (`id`, `hash`, `source`, `prompt_type`) or structured error.
 
 Security gatekeeper query classification flow (pre-retrieval check in RAG):
 1. RAG service receives user query before tool selection.
@@ -93,7 +91,7 @@ Security gatekeeper query classification flow (pre-retrieval check in RAG):
 Lifecycle flow:
 1. Activation/version-check paths execute seed and migration routines.
 2. Prompt type terms ('system', 'security', 'evaluation') are created once via `ensure_prompt_type_terms()`.
-3. Factory prompts are created once: System Default (system, active), Security Default (security, active), and Evaluation Default (evaluation, active).
+3. Factory prompts are created once: System Default (system), Security Default (security), and Evaluation Default (evaluation), each marked as a factory prompt.
 4. Legacy prompts without type assignment are migrated to 'system' type via `migrate_prompt_types()`.
 5. Placeholder migration rewrites legacy baked date/time fragments into token placeholders once.
 6. Subsequent runs no-op via guard options.
@@ -119,7 +117,7 @@ Persistence dependencies:
 
 - Status: Accepted
 - Decision: Use `Gregius_Data_Prompt_Resolver` as the canonical prompt resolution component for RAG generation and prompt metadata output.
-- Rationale: Centralizes fallback, validation, token expansion, and hashing behavior to avoid drift across consuming layers.
+- Rationale: Centralizes resolution, validation, token expansion, and hashing behavior to avoid drift across consuming layers.
 - Alternatives considered:
   - Inline prompt resolution in each consumer.
   - REST-only prompt resolution service.
@@ -167,14 +165,13 @@ Persistence dependencies:
   - Tradeoff: Requires option-flag hygiene during debugging.
 - Traceability: PROMPT-FR-09, PROMPT-FR-10, PROMPT-FR-11, PROMPT-OR-04.
 
-### Decision AD-05: Type-scoped prompt resolution and activation
+### Decision AD-05: Type-scoped prompt resolution
 
 - Status: Accepted
-- Decision: Resolve and activate prompts independently per type via `gregius_prompt_type` taxonomy; resolver accepts `$prompt_type` parameter; REST activation deselects only prompts of same type.
-- Rationale: Allows independent selection of system, security, and evaluation prompts without conflict; prevents accidental hijacking of one prompt type by activating another.
+- Decision: Resolve prompts independently per type via `gregius_prompt_type` taxonomy; the resolver accepts a `$prompt_type` parameter.
+- Rationale: Allows independent resolution of system, security, and evaluation prompts without conflict.
 - Alternatives considered:
   - Single merged system/security/evaluation prompt.
-  - Global activation affecting all types.
   - Separate database tables per type.
 - Consequences:
   - Positive: Independent lifecycle for system, security, and evaluation concerns; clean separation of concerns; admin dashboard can manage all without coupling.
@@ -206,7 +203,7 @@ Constraints:
 - Security gatekeeper response parsing is fail-open: a non-JSON response defaults to 'safe' unless it contains a literal 'unsafe' substring; an LLM/network failure returns a `WP_Error` that halts the request without retrieval.
 
 Risks:
-- Direct manual edits to prompt metadata or term assignments may produce unexpected selected/factory state or type misalignment.
+- Direct manual edits to prompt metadata or term assignments may produce unexpected factory state or type misalignment.
 - Security gatekeeper LLM latency adds to query RTT; poor model selection or prompt size could impact user experience.
 - Future token additions without documentation updates could create contract drift.
 - Duplicate prompt titles can create ambiguity in non-ID override pathways.
@@ -223,5 +220,5 @@ Risks:
 | AD-02 | PROMPT-FR-03, PROMPT-QR-01 |
 | AD-03 | PROMPT-FR-06, PROMPT-QR-04 |
 | AD-04 | PROMPT-FR-09, PROMPT-FR-10, PROMPT-FR-11, PROMPT-OR-04 |
-| AD-05 | PROMPT-FR-12, PROMPT-FR-13, PROMPT-DR-07, PROMPT-OR-07 |
+| AD-05 | PROMPT-FR-12, PROMPT-FR-13, PROMPT-DR-07 |
 | AD-06 | PROMPT-FR-14, PROMPT-FR-15, PROMPT-OR-05, PROMPT-OR-06 |
