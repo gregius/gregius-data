@@ -278,6 +278,10 @@ Inactive connections (since 1.2.2):
   `{ "success": false, "reason": "inactive", "error": "Connection is inactive" }` —
   instead of a server error. See
   [../schema/developer-documentation.md §3.3](../schema/developer-documentation.md#33-connection-and-settings-services).
+- The SSE stream (admin-ajax action `gregius_data_rag_stream`) also fails closed on
+  an inactive connection (since 2.0.0), symmetric with the REST guard: it emits an
+  SSE `error` event (`{"type":"error","message":"Connection is inactive"}`) instead
+  of streaming an answer.
 
 ### 5.1 `POST /wp-json/gregius-data/v1/rag/chat`
 
