@@ -38,17 +38,21 @@
 	// Scroll-to-latest: a small floating circle pinned to the viewport bottom,
 	// matching the composer's circular buttons (36px, 20px icon).
 	// Hidden while disabled (at the bottom) and shown when scrolled up.
-	.gdca-scroll-bottom {
+	.gdca-scroll-bottom.gdca-scroll-bottom {
 		position: sticky;
 		bottom: 0.5rem;
 		align-self: center;
 		width: 36px;
 		height: 36px;
+		min-height: 36px;
+		aspect-ratio: 1;
+		flex: 0 0 auto;
 		padding: 0;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		border: 1px solid currentColor;
+		border-width: 1px;
 		border-radius: 9999px;
 		background: transparent;
 		color: currentColor;
