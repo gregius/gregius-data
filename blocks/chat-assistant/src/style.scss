@@ -30,16 +30,20 @@
 		max-height: 400px;
 		overflow-y: auto;
 		scrollbar-gutter: stable;
+		// Reserve room below the last message so the sticky scroll button
+		// clears the per-message action bar instead of overlapping it.
+		padding-bottom: 3rem;
 	}
 
-	// Scroll-to-latest: a small floating circle pinned to the viewport bottom.
+	// Scroll-to-latest: a small floating circle pinned to the viewport bottom,
+	// matching the composer's circular buttons (36px, 20px icon).
 	// Hidden while disabled (at the bottom) and shown when scrolled up.
 	.gdca-scroll-bottom {
 		position: sticky;
 		bottom: 0.5rem;
 		align-self: center;
-		width: 32px;
-		height: 32px;
+		width: 36px;
+		height: 36px;
 		padding: 0;
 		display: inline-flex;
 		align-items: center;
@@ -51,8 +55,8 @@
 		cursor: pointer;
 
 		svg {
-			width: 18px;
-			height: 18px;
+			width: 20px;
+			height: 20px;
 			flex-shrink: 0;
 		}
 
