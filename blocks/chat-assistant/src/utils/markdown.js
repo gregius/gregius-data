@@ -11,10 +11,41 @@
  * @package gregius-data
  */
 
-import { useMemo } from '@wordpress/element';
+import {
+	createContext,
+	useContext,
+	useMemo,
+} from '@wordpress/element';
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+
+/**
+ * Carries the per-message citation source list down to `MarkdownText` so the
+ * `Text` component passed to `MessagePrimitive.Parts` can stay a stable
+ * module-level reference. An inline `Text: () => <MarkdownText sources={…} />`
+ * closure changes identity every render, which makes `MessagePrimitive.Parts`
+ * remount the markdown subtree on every streamed token and resets
+ * `MarkdownTextPrimitive`'s typewriter back to empty (the collapse-to-0
+ * streaming oscillation).
+ */
+const MarkdownSourcesContext = createContext( [] );
+
+/**
+ * Provider for the current assistant message's citation source list.
+ *
+ * @param {Object} props Component props.
+ * @param {Array}  props.sources Marker-aligned citation source list.
+ * @param {*}      props.children Children.
+ * @return {JSX.Element} Context provider element.
+ */
+export function MarkdownSourcesProvider( { sources, children } ) {
+	return (
+		<MarkdownSourcesContext.Provider value={ sources }>
+			{ children }
+		</MarkdownSourcesContext.Provider>
+	);
+}
 
 /**
  * Strip invisible Unicode characters used for instruction / data smuggling.
@@ -82,17 +113,19 @@ const markdownComponents = {
 
 /**
  * The markdown text part renderer. Intended to be used as the `Text` component
- * of `MessagePrimitive.Parts`.
+ * of `MessagePrimitive.Parts` (a stable module-level reference — it must not
+ * be re-created per render).
  *
  * Converts inline `[Source N]` markers to `[N](url)` links at RENDER time via
  * `preprocess` (the raw answer text keeps its markers so the references list
  * can honor the only-cited rule), then sanitizes the rendered output.
  *
- * @param {Object} props Component props.
- * @param {Array}  props.sources Marker-aligned citation source list.
+ * Reads the citation source list from `MarkdownSourcesProvider`.
+ *
  * @return {JSX.Element} MarkdownTextPrimitive element.
  */
-export function MarkdownText( { sources = [] } ) {
+export function MarkdownText() {
+	const sources = useContext( MarkdownSourcesContext );
 	const preprocess = useMemo(
 		() => ( text ) => convertCitationMarkers( text, sources ),
 		[ sources ]

@@ -16,7 +16,7 @@ import {
 	MessagePrimitive,
 	ThreadPrimitive,
 } from '@assistant-ui/react';
-import { MarkdownText } from './utils/markdown';
+import { MarkdownText, MarkdownSourcesProvider } from './utils/markdown';
 import { getReferenceEntries, resolveCitationSources } from './utils/citations';
 import { getProgressLabel } from './utils/progress';
 
@@ -112,12 +112,14 @@ function AssistantMessage( { message } ) {
 	return (
 		<div className="gdca-message gdca-message--assistant">
 			<div className="gdca-message__content">
-				<MessagePrimitive.Parts
-					components={ {
-						Text: () => <MarkdownText sources={ sources } />,
-						Reasoning: ReasoningDisplay,
-					} }
-				/>
+				<MarkdownSourcesProvider sources={ sources }>
+					<MessagePrimitive.Parts
+						components={ {
+							Text: MarkdownText,
+							Reasoning: ReasoningDisplay,
+						} }
+					/>
+				</MarkdownSourcesProvider>
 
 				{ isError && (
 					<div className="gdca-error" role="alert">
