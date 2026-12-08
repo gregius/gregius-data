@@ -3,7 +3,7 @@ Contributors: hectorjarquin, gregiusteam
 Tags: ai, rag, semantic search, postgresql, embeddings
 Requires at least: 6.9
 Tested up to: 7.1
-Stable tag: 2.0.0
+Stable tag: 2.1.0
 Requires PHP: 8.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -170,6 +170,9 @@ Visit the contributor profiles on WordPress.org:
 
 == Changelog ==
 
+= 2.1.0 =
+* Added the `gregius-data/chat-assistant` block — an assistant-ui chat shell that streams RAG answers from the existing SSE/REST backend, with markdown rendering (GFM tables + sanitization), reasoning display, citations, progress surfacing, conversation continuity, guest gating, per-message copy/regenerate actions, and a config editor with a live preview
+
 = 2.0.0 =
 * Removed the site-wide "active" prompt gate — prompts are now bound per block, pre-filled from the factory prompts, and the block pickers list only published prompts
 * Removed the `/activate` REST route and the `selected`/`version` fields; `resolve_prompt()` is now explicit-only
@@ -239,6 +242,9 @@ https://github.com/gregius/gregius-data
 This plugin uses composer for PHP dependency management and @wordpress/scripts for asset compilation. Source JavaScript lives in `assets/src/` and compiles to `assets/build/`. All PHP source is human-readable.
 
 == Upgrade Notice ==
+
+= 2.1.0 =
+No action required — no schema or database changes.
 
 = 1.2.2 =
 No action required — no schema or database changes.

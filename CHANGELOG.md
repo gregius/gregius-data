@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-07
+
+### Added
+- New `gregius-data/chat-assistant` block: an assistant-ui chat shell that streams RAG answers from the existing SSE (`gregius_data_rag_stream`) and REST (`/gregius-data/v1/rag/chat`) endpoints through a `useLocalRuntime` + `ChatModelAdapter`. Includes GFM markdown rendering with XSS sanitization and invisible-Unicode stripping, reasoning display, citations (inline `[Source N]` markers + a references list), RAG progress surfacing, conversation continuity, guest-access gating, stop/new-conversation controls, per-message copy/regenerate actions, and a configuration editor with a REST-backed live preview. `rag-assistant` is untouched and remains fully working.
+
 ## [2.0.0] - 2026-12-06
 
 ### Changed
