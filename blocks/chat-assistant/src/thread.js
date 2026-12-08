@@ -11,6 +11,7 @@
  */
 
 import { __ } from '@wordpress/i18n';
+import { useRef, useState } from '@wordpress/element';
 import {
 	ActionBarPrimitive,
 	ComposerPrimitive,
@@ -118,6 +119,20 @@ function AssistantMessage( { message } ) {
 			? message.status.error.message || null
 			: null;
 
+	// Copy success feedback (screen-reader announcement, cleared so a repeat
+	// copy re-announces).
+	const [ copiedNotice, setCopiedNotice ] = useState( '' );
+	const copiedTimerRef = useRef( null );
+	const handleCopied = () => {
+		setCopiedNotice( __( 'Copied', 'gregius-data' ) );
+		if ( copiedTimerRef.current ) {
+			clearTimeout( copiedTimerRef.current );
+		}
+		copiedTimerRef.current = setTimeout( () => {
+			setCopiedNotice( '' );
+		}, 1600 );
+	};
+
 	return (
 		<MessagePrimitive.Root className="gdca-message gdca-message--assistant">
 			<div className="gdca-message__content">
@@ -145,6 +160,14 @@ function AssistantMessage( { message } ) {
 
 				<CitationsList message={ message } />
 
+				<span
+					className="gdca-screen-reader-text"
+					role="status"
+					aria-live="polite"
+				>
+					{ copiedNotice }
+				</span>
+
 				<ActionBarPrimitive.Root
 					className="gdca-actionbar"
 					hideWhenRunning
@@ -152,8 +175,11 @@ function AssistantMessage( { message } ) {
 					<ActionBarPrimitive.Copy
 						className="gdca-actionbar__btn"
 						aria-label={ __( 'Copy', 'gregius-data' ) }
+						copiedDuration={ 1500 }
+						onClick={ handleCopied }
 					>
 						<svg
+							className="gdca-icon-copy"
 							width="20"
 							height="20"
 							viewBox="0 0 24 24"
@@ -166,6 +192,20 @@ function AssistantMessage( { message } ) {
 						>
 							<rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
 							<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+						</svg>
+						<svg
+							className="gdca-icon-check"
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="2"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							aria-hidden="true"
+						>
+							<polyline points="20 6 9 17 4 12" />
 						</svg>
 					</ActionBarPrimitive.Copy>
 					<ActionBarPrimitive.Reload
@@ -252,7 +292,25 @@ export default function ThreadShell( {
 					<ProgressIndicator stage={ progressStage } data={ progressData } />
 				) : null }
 
-				<ThreadPrimitive.ScrollToBottom />
+				<ThreadPrimitive.ScrollToBottom
+					className="gdca-scroll-bottom"
+					aria-label={ __( 'Scroll to latest', 'gregius-data' ) }
+				>
+					<svg
+						width="20"
+						height="20"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						aria-hidden="true"
+					>
+						<line x1="12" y1="5" x2="12" y2="19" />
+						<polyline points="19 12 12 19 5 12" />
+					</svg>
+				</ThreadPrimitive.ScrollToBottom>
 			</ThreadPrimitive.Viewport>
 
 			<ComposerPrimitive.Root className="gdca-composer">

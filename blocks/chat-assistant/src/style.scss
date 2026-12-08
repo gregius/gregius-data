@@ -23,12 +23,46 @@
 	}
 
 	.gdca-thread__viewport {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: 1em;
 		max-height: 400px;
 		overflow-y: auto;
 		scrollbar-gutter: stable;
+	}
+
+	// Scroll-to-latest: a small floating circle pinned to the viewport bottom.
+	// Hidden while disabled (at the bottom) and shown when scrolled up.
+	.gdca-scroll-bottom {
+		position: sticky;
+		bottom: 0.5rem;
+		align-self: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid currentColor;
+		border-radius: 9999px;
+		background: transparent;
+		color: currentColor;
+		cursor: pointer;
+
+		svg {
+			width: 18px;
+			height: 18px;
+			flex-shrink: 0;
+		}
+
+		&:hover:not(:disabled) {
+			background: rgba(0, 0, 0, 0.05);
+		}
+
+		&[disabled] {
+			display: none;
+		}
 	}
 
 	// Messages.
@@ -297,23 +331,12 @@
 		}
 	}
 
-	// Per-message action bar (Copy / Regenerate).
-	// Revealed on hover or keyboard focus (opacity, not display:none, so the
-	// buttons stay keyboard-reachable).
+	// Per-message action bar (Copy / Regenerate) — always visible.
 	.gdca-actionbar {
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
 		margin-top: 0.75rem;
-		opacity: 0;
-		pointer-events: none;
-		transition: opacity 0.15s ease;
-	}
-
-	.gdca-message:hover .gdca-actionbar,
-	.gdca-message:focus-within .gdca-actionbar {
-		opacity: 1;
-		pointer-events: auto;
 	}
 
 	.gdca-actionbar__btn {
@@ -343,6 +366,20 @@
 			opacity: 0.5;
 			cursor: not-allowed;
 		}
+	}
+
+	// Copy success feedback: swap the copy icon for a check icon while the
+	// button carries the `data-copied` attribute.
+	.gdca-actionbar__btn .gdca-icon-check {
+		display: none;
+	}
+
+	.gdca-actionbar__btn[data-copied] .gdca-icon-copy {
+		display: none;
+	}
+
+	.gdca-actionbar__btn[data-copied] .gdca-icon-check {
+		display: inline;
 	}
 
 	// Editor-only error notice.
