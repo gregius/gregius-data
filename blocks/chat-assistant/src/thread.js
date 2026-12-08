@@ -210,20 +210,64 @@ export default function ThreadShell( {
 						type="button"
 						className="gdca-composer__new"
 						onClick={ onNewConversation }
+						aria-label={ __(
+							'Start new conversation',
+							'gregius-data'
+						) }
 					>
-						{ __( 'New conversation', 'gregius-data' ) }
+						<svg
+							width="20"
+							height="20"
+							fill="currentColor"
+							aria-hidden="true"
+							viewBox="0 0 16 16"
+						>
+							<path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4" />
+						</svg>
+						<span className="gdca-screen-reader-text">
+							{ __( 'New', 'gregius-data' ) }
+						</span>
 					</button>
 					{ isRunning ? (
 						<button
 							type="button"
 							className="gdca-composer__send gdca-composer__send--stop"
 							onClick={ onStop }
+							aria-label={ __(
+								'Stop generating answer',
+								'gregius-data'
+							) }
 						>
-							{ __( 'Stop', 'gregius-data' ) }
+							<svg
+								width="20"
+								height="20"
+								viewBox="0 0 20 20"
+								fill="currentColor"
+								aria-hidden="true"
+							>
+								<rect x="5" y="5" width="10" height="10" rx="1.5" />
+							</svg>
+							<span className="gdca-screen-reader-text">
+								{ __( 'Stop', 'gregius-data' ) }
+							</span>
 						</button>
 					) : (
-						<ComposerPrimitive.Send className="gdca-composer__send">
-							{ __( 'Send', 'gregius-data' ) }
+						<ComposerPrimitive.Send
+							className="gdca-composer__send"
+							aria-label={ __( 'Send question', 'gregius-data' ) }
+						>
+							<svg
+								width="20"
+								height="20"
+								viewBox="0 0 20 20"
+								fill="currentColor"
+								aria-hidden="true"
+							>
+								<path d="M8.99992 16V6.41407L5.70696 9.70704C5.31643 10.0976 4.68342 10.0976 4.29289 9.70704C3.90237 9.31652 3.90237 8.6835 4.29289 8.29298L9.29289 3.29298L9.36907 3.22462C9.76184 2.90427 10.3408 2.92686 10.707 3.29298L15.707 8.29298L15.7753 8.36915C16.0957 8.76192 16.0731 9.34092 15.707 9.70704C15.3408 10.0732 14.7618 10.0958 14.3691 9.7754L14.2929 9.70704L10.9999 6.41407V16C10.9999 16.5523 10.5522 17 9.99992 17C9.44764 17 8.99992 16.5523 8.99992 16Z" />
+							</svg>
+							<span className="gdca-screen-reader-text">
+								{ __( 'Ask', 'gregius-data' ) }
+							</span>
 						</ComposerPrimitive.Send>
 					) }
 				</div>
