@@ -12,6 +12,7 @@
 
 import { __ } from '@wordpress/i18n';
 import {
+	ActionBarPrimitive,
 	ComposerPrimitive,
 	MessagePrimitive,
 	ThreadPrimitive,
@@ -19,6 +20,17 @@ import {
 import { MarkdownText, MarkdownSourcesProvider } from './utils/markdown';
 import { getReferenceEntries, resolveCitationSources } from './utils/citations';
 import { getProgressLabel } from './utils/progress';
+
+/**
+ * Plain-text renderer for user message parts.
+ *
+ * @param {Object} props Component props (TextMessagePartProps).
+ * @param {string} props.text User message text.
+ * @return {JSX.Element} User text element.
+ */
+function UserText( { text } ) {
+	return <p>{ text }</p>;
+}
 
 /**
  * Collapsible "Reasoning" display for a reasoning part.
@@ -73,20 +85,17 @@ function CitationsList( { message } ) {
 /**
  * A user message.
  *
- * @param {Object} props Component props.
- * @param {Object} props.message User message.
  * @return {JSX.Element} User message element.
  */
-function UserMessage( { message } ) {
-	const text = ( message.content || [] )
-		.filter( ( part ) => part && part.type === 'text' )
-		.map( ( part ) => part.text )
-		.join( '\n' );
-
+function UserMessage() {
 	return (
-		<div className="gdca-message gdca-message--user">
-			<div className="gdca-message__content">{ text }</div>
-		</div>
+		<MessagePrimitive.Root className="gdca-message gdca-message--user">
+			<div className="gdca-message__content">
+				<MessagePrimitive.Parts
+					components={ { Text: UserText } }
+				/>
+			</div>
+		</MessagePrimitive.Root>
 	);
 }
 
@@ -110,7 +119,7 @@ function AssistantMessage( { message } ) {
 			: null;
 
 	return (
-		<div className="gdca-message gdca-message--assistant">
+		<MessagePrimitive.Root className="gdca-message gdca-message--assistant">
 			<div className="gdca-message__content">
 				<MarkdownSourcesProvider sources={ sources }>
 					<MessagePrimitive.Parts
@@ -135,8 +144,52 @@ function AssistantMessage( { message } ) {
 				) }
 
 				<CitationsList message={ message } />
+
+				<ActionBarPrimitive.Root
+					className="gdca-actionbar"
+					hideWhenRunning
+				>
+					<ActionBarPrimitive.Copy
+						className="gdca-actionbar__btn"
+						aria-label={ __( 'Copy', 'gregius-data' ) }
+					>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="2"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							aria-hidden="true"
+						>
+							<rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+							<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+						</svg>
+					</ActionBarPrimitive.Copy>
+					<ActionBarPrimitive.Reload
+						className="gdca-actionbar__btn"
+						aria-label={ __( 'Regenerate', 'gregius-data' ) }
+					>
+						<svg
+							width="20"
+							height="20"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="2"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							aria-hidden="true"
+						>
+							<polyline points="23 4 23 10 17 10" />
+							<path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+						</svg>
+					</ActionBarPrimitive.Reload>
+				</ActionBarPrimitive.Root>
 			</div>
-		</div>
+		</MessagePrimitive.Root>
 	);
 }
 
@@ -188,7 +241,7 @@ export default function ThreadShell( {
 				<ThreadPrimitive.Messages>
 					{ ( { message } ) =>
 						message.role === 'user' ? (
-							<UserMessage message={ message } />
+							<UserMessage />
 						) : (
 							<AssistantMessage message={ message } />
 						)

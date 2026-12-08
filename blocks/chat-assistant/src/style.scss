@@ -297,6 +297,54 @@
 		}
 	}
 
+	// Per-message action bar (Copy / Regenerate).
+	// Revealed on hover or keyboard focus (opacity, not display:none, so the
+	// buttons stay keyboard-reachable).
+	.gdca-actionbar {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin-top: 0.75rem;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.15s ease;
+	}
+
+	.gdca-message:hover .gdca-actionbar,
+	.gdca-message:focus-within .gdca-actionbar {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.gdca-actionbar__btn {
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: none;
+		border-radius: 9999px;
+		background: transparent;
+		color: currentColor;
+		cursor: pointer;
+
+		svg {
+			width: 18px;
+			height: 18px;
+			flex-shrink: 0;
+		}
+
+		&:hover:not(:disabled) {
+			background: rgba(0, 0, 0, 0.05);
+		}
+
+		&:disabled {
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+	}
+
 	// Editor-only error notice.
 	.gdca-editor-error {
 		color: #cc1818;
