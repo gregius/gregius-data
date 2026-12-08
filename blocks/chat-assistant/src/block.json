@@ -1,0 +1,127 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "gregius-data/chat-assistant",
+  "version": "1.0.0",
+  "title": "Chat Assistant",
+  "category": "widgets",
+  "icon": "format-chat",
+  "description": "AI chat assistant built on assistant-ui, streaming RAG answers from the Gregius backend.",
+  "keywords": ["chat", "assistant", "ai", "rag", "assistant-ui"],
+  "supports": {
+    "align": ["wide", "full"],
+    "anchor": true,
+    "className": true,
+    "html": false,
+    "color": {
+      "background": true,
+      "text": true,
+      "link": true,
+      "gradients": true,
+      "__experimentalDefaultControls": {
+        "background": true,
+        "text": true
+      }
+    },
+    "typography": {
+      "fontSize": true,
+      "lineHeight": true,
+      "fontFamily": true,
+      "fontWeight": true,
+      "fontStyle": true,
+      "textTransform": true,
+      "textDecoration": true,
+      "letterSpacing": true,
+      "__experimentalDefaultControls": {
+        "fontSize": true
+      }
+    },
+    "spacing": {
+      "margin": true,
+      "padding": true,
+      "blockGap": true,
+      "__experimentalDefaultControls": {
+        "padding": true,
+        "blockGap": true
+      }
+    },
+    "dimensions": {
+      "minHeight": true
+    },
+    "__experimentalBorder": {
+      "color": true,
+      "radius": true,
+      "style": true,
+      "width": true,
+      "__experimentalDefaultControls": {
+        "color": true,
+        "radius": true,
+        "style": true,
+        "width": true
+      }
+    },
+    "shadow": true,
+    "interactivity": {
+      "clientNavigation": false
+    }
+  },
+  "attributes": {
+    "blockId": {
+      "type": "string",
+      "default": ""
+    },
+    "connectionId": {
+      "type": "string",
+      "default": ""
+    },
+    "embeddingModelKey": {
+      "type": "string",
+      "default": "hashingtf-murmur3-1024"
+    },
+    "llmModelId": {
+      "type": "string",
+      "default": ""
+    },
+    "agenticModelId": {
+      "type": "string",
+      "default": ""
+    },
+    "rerankModelId": {
+      "type": "string",
+      "default": ""
+    },
+    "evaluatorModelId": {
+      "type": "string",
+      "default": ""
+    },
+    "promptId": {
+      "type": "number",
+      "default": 0
+    },
+    "securityPromptId": {
+      "type": "number",
+      "default": 0
+    },
+    "evaluationPromptId": {
+      "type": "number",
+      "default": 0
+    },
+    "placeholder": {
+      "type": "string",
+      "default": "Ask a question..."
+    },
+    "enableStreaming": {
+      "type": "boolean",
+      "default": true
+    },
+    "requireLogin": {
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "textdomain": "gregius-data",
+  "editorScript": "file:./index.js",
+  "viewScript": "file:./view.js",
+  "render": "file:./render.php",
+  "style": "file:./style-index.css"
+}

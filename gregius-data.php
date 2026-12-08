@@ -187,6 +187,7 @@ $gregius_data_files = array(
 
 	// Blocks.
 	GREGIUS_DATA_PLUGIN_DIR . 'blocks/rag-assistant/rag-assistant.php',
+	GREGIUS_DATA_PLUGIN_DIR . 'blocks/chat-assistant/chat-assistant.php',
 );
 
 foreach ( $gregius_data_files as $gregius_data_file ) {
