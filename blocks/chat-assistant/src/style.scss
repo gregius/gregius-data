@@ -1,0 +1,491 @@
+/*
+ * Chat Assistant block styles.
+ *
+ * Theme-agnostic, mirroring the rag-assistant block: `currentColor` for text
+ * and borders, `rgba(0,0,0,alpha)` overlays for surfaces, transparent button
+ * backgrounds, and hardcoded error red. No `--wp--preset--color-*` tokens —
+ * the active theme does not define `primary`/`secondary`/`tertiary`, so relying
+ * on them produced near-black borders and a white-on-white send button.
+ */
+
+.wp-block-gregius-data-chat-assistant {
+	container-type: inline-size;
+	container-name: chat-assistant;
+	gap: 1rem;
+	display: flex;
+	flex-direction: column;
+
+	// Thread container.
+	.gdca-thread {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+
+	.gdca-thread__viewport {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 1em;
+		max-height: 400px;
+		overflow-y: auto;
+		scrollbar-gutter: stable;
+		// Reserve room below the last message so the sticky scroll button
+		// clears the per-message action bar instead of overlapping it.
+		padding-bottom: 3rem;
+	}
+
+	// Scroll-to-latest: a small floating circle pinned to the viewport bottom,
+	// matching the composer's circular buttons (36px, 20px icon).
+	// Hidden while disabled (at the bottom) and shown when scrolled up.
+	.gdca-scroll-bottom.gdca-scroll-bottom {
+		position: sticky;
+		bottom: 0.5rem;
+		align-self: center;
+		width: 36px;
+		height: 36px;
+		min-height: 36px;
+		aspect-ratio: 1;
+		flex: 0 0 auto;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid currentColor;
+		border-width: 1px;
+		border-radius: 9999px;
+		background: transparent;
+		color: currentColor;
+		cursor: pointer;
+
+		svg {
+			width: 20px;
+			height: 20px;
+			flex-shrink: 0;
+		}
+
+		&:hover:not(:disabled) {
+			background: rgba(0, 0, 0, 0.05);
+		}
+
+		&[disabled] {
+			display: none;
+		}
+	}
+
+	// Messages.
+	.gdca-message {
+		display: flex;
+
+		&--user {
+			justify-content: flex-end;
+
+			.gdca-message__content {
+				max-width: 75%;
+				background: rgba(0, 0, 0, 0.1);
+				margin-left: auto;
+				padding: 1em;
+				text-align: right;
+			}
+		}
+
+		&--assistant {
+			justify-content: flex-start;
+		}
+	}
+
+	.gdca-message__content {
+		border-radius: 1em;
+		line-height: 1.6;
+		overflow-wrap: break-word;
+
+		p {
+			margin: 0;
+		}
+	}
+
+	// Markdown body.
+	.gdca-markdown {
+		> :first-child {
+			margin-top: 0;
+		}
+
+		> :last-child {
+			margin-bottom: 0;
+		}
+
+		h1,
+		h2,
+		h3,
+		h4,
+		h5,
+		h6 {
+			font-weight: 600;
+			line-height: 1.3;
+			margin: 1rem 0 0.5rem;
+		}
+
+		ul,
+		ol {
+			padding-left: 1.5em;
+			margin: 0.5rem 0;
+		}
+
+		blockquote {
+			margin: 0.5rem 0;
+			padding-left: 0.75rem;
+			border-left: 3px solid currentColor;
+			opacity: 0.9;
+		}
+
+		code {
+			font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+			font-size: 0.875em;
+			background: rgba(0, 0, 0, 0.06);
+			padding: 0.1em 0.3em;
+			border-radius: 0.25em;
+		}
+
+		pre {
+			overflow-x: auto;
+			padding: 0.75rem;
+			background: rgba(0, 0, 0, 0.06);
+			border-radius: 0.375rem;
+
+			code {
+				background: none;
+				padding: 0;
+			}
+		}
+
+		table {
+			width: 100%;
+			border-collapse: collapse;
+			margin: 0.75rem 0;
+			border: 1px solid currentColor;
+
+			th,
+			td {
+				padding: 0.5rem;
+				text-align: left;
+				border: 1px solid currentColor;
+			}
+		}
+
+		a {
+			text-decoration: underline;
+			text-underline-offset: 0.15em;
+		}
+	}
+
+	// Reasoning display.
+	.gdca-reasoning {
+		margin-bottom: 1em;
+		border: 1px solid currentColor;
+		border-radius: 0.5rem;
+		overflow: hidden;
+
+		summary {
+			display: flex;
+			align-items: center;
+			gap: 0.5em;
+			padding: 0.75rem;
+			cursor: pointer;
+			user-select: none;
+			font-weight: 600;
+
+			&::-webkit-details-marker {
+				display: none;
+			}
+
+			&::before {
+				content: "";
+				display: inline-block;
+				width: 8px;
+				height: 8px;
+				border-right: 2px solid currentColor;
+				border-bottom: 2px solid currentColor;
+				transition: transform 0.2s ease;
+				transform: rotate(45deg);
+			}
+		}
+
+		&[open] summary::before {
+			transform: rotate(-135deg);
+		}
+
+		&__content {
+			border-top: 1px solid currentColor;
+			white-space: pre-wrap;
+			overflow-y: auto;
+			max-height: 200px;
+			padding: 1rem;
+		}
+	}
+
+	// Citations / references.
+	.gdca-citations {
+		margin-top: 1em;
+
+		&__title {
+			font-weight: 600;
+			margin-bottom: 0.5em;
+		}
+
+		ul {
+			list-style: disc;
+			padding-left: 1.5em;
+			margin: 0;
+		}
+
+		a {
+			text-decoration: none;
+
+			&:hover {
+				text-decoration: underline;
+			}
+		}
+	}
+
+	// Error message.
+	.gdca-error {
+		margin-top: 0.5rem;
+		color: #cc1818;
+
+		p {
+			margin: 0;
+		}
+	}
+
+	// In-flight progress.
+	.gdca-progress {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+		border-radius: 1em;
+		margin-top: auto;
+		opacity: 0.85;
+
+		&__label {
+			display: flex;
+			align-items: center;
+			gap: 0.5em;
+		}
+	}
+
+	// Composer.
+	.gdca-composer {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		border: 1px solid currentColor;
+		border-radius: 0.5rem;
+		padding: 0.5rem;
+
+		&__input {
+			width: 100%;
+			min-height: 3em;
+			resize: none;
+			border: none;
+			background: inherit;
+			color: currentColor;
+			font-family: inherit;
+			line-height: 1.5;
+			padding: 0.5rem;
+			outline: none;
+
+			&::placeholder {
+				color: currentColor;
+				opacity: 0.5;
+			}
+		}
+
+		&__actions {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 0.5rem;
+		}
+	}
+
+	// Composer buttons: circular outlined icon buttons (rag-assistant pattern).
+	.gdca-composer__new,
+	.gdca-composer__send {
+		border-radius: 9999px;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+		background: transparent;
+		color: currentColor;
+		border: 1px solid currentColor;
+
+		svg {
+			width: 20px;
+			height: 20px;
+			flex-shrink: 0;
+		}
+
+		&:hover:not(:disabled) {
+			background: rgba(0, 0, 0, 0.05);
+		}
+
+		&:disabled {
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+	}
+
+	// Per-message action bar (Copy / Regenerate) — always visible.
+	.gdca-actionbar {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin-top: 0.75rem;
+	}
+
+	.gdca-actionbar__btn {
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: none;
+		border-radius: 9999px;
+		background: transparent;
+		color: currentColor;
+		cursor: pointer;
+
+		svg {
+			width: 18px;
+			height: 18px;
+			flex-shrink: 0;
+		}
+
+		&:hover:not(:disabled) {
+			background: rgba(0, 0, 0, 0.05);
+		}
+
+		&:disabled {
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
+	}
+
+	// Copy success feedback: swap the copy icon for a check icon while the
+	// button carries the `data-copied` attribute.
+	.gdca-actionbar__btn .gdca-icon-check {
+		display: none;
+	}
+
+	.gdca-actionbar__btn[data-copied] .gdca-icon-copy {
+		display: none;
+	}
+
+	.gdca-actionbar__btn[data-copied] .gdca-icon-check {
+		display: inline;
+	}
+
+	// Editor-only error notice.
+	.gdca-editor-error {
+		color: #cc1818;
+		margin-bottom: 0.5rem;
+	}
+
+	// Visually-hidden text for icon buttons.
+	.gdca-screen-reader-text {
+		border: 0;
+		clip: rect(1px, 1px, 1px, 1px);
+		clip-path: inset(50%);
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		padding: 0;
+		position: absolute;
+		width: 1px;
+		word-wrap: normal !important;
+	}
+}
+
+// Typography (rag-assistant parity: container-relative clamp()).
+@container chat-assistant (min-width: 0px) {
+	:is(.wp-block-gregius-data-chat-assistant) p,
+	:is(.wp-block-gregius-data-chat-assistant) li,
+	.gdca-progress,
+	.gdca-reasoning {
+		font-size: clamp(0.875rem, 0.81rem + 0.3cqi, 1rem);
+		line-height: 1.5;
+		font-weight: 400;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) textarea {
+		font-size: clamp(1rem, 0.95rem + 0.2cqi, 1.125rem);
+		line-height: 1.5;
+		font-weight: 400;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) h1 {
+		font-size: clamp(1.25rem, 1.05rem + 1cqi, 2rem);
+		line-height: 1.3;
+		font-weight: 700;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) h2 {
+		font-size: clamp(1rem, 0.85rem + 0.75cqi, 1.5rem);
+		line-height: 1.3;
+		font-weight: 600;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) h3 {
+		font-size: clamp(1rem, 0.9rem + 0.5cqi, 1.25rem);
+		line-height: 1.4;
+		font-weight: 600;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) h4 {
+		font-size: clamp(0.75rem, 0.7rem + 0.25cqi, 0.875rem);
+		line-height: 1.4;
+		font-weight: 600;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) h5 {
+		font-size: clamp(0.625rem, 0.58rem + 0.2cqi, 0.75rem);
+		line-height: 1.4;
+		font-weight: 600;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) h6 {
+		font-size: clamp(0.625rem, 0.58rem + 0.2cqi, 0.75rem);
+		line-height: 1.4;
+		font-weight:600;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) button {
+		font-size: clamp(0.75rem, 0.7rem + 0.25cqi, 0.875rem);
+		line-height: 1.4;
+		font-weight: 500;
+	}
+
+	:is(.wp-block-gregius-data-chat-assistant) code,
+	:is(.wp-block-gregius-data-chat-assistant) pre {
+		font-size: clamp(0.75rem, 0.7rem + 0.25cqi, 0.875rem);
+		line-height: 1.5;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wp-block-gregius-data-chat-assistant *,
+	.wp-block-gregius-data-chat-assistant *::before,
+	.wp-block-gregius-data-chat-assistant *::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
